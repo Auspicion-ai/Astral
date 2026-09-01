@@ -28,9 +28,11 @@ addressing and TLS terminating at Astral itself.** The Firmament bridge becomes
 an **optional, deferred mechanism** (for NAT/intranet scenarios where a tunnel is
 needed), NOT the primary public-serving path in the minimal pass.
 
-The MCP surface (`docs/pending.md` #2) remains **PROVISIONAL** per decision
-MCP-SURFACE-DEFERRED; the provisional pins in this contract (§5.9) govern until
-Astral's implementation pass finalizes them.
+The MCP surface (`docs/pending.md` #2) was **PROVISIONAL** per decision
+MCP-SURFACE-DEFERRED; the provisional pins in this contract (§5.9) governed
+until Astral's implementation pass (Unit D) finalized them. **Unit D (2026-09-01)
+finalized the MCP surface** — the §5.9 tool set is now the implemented surface,
+exposed at `POST /_astral/mcp` (see `docs/specs/unit-d-greens.md`).
 
 ---
 
@@ -109,16 +111,18 @@ removes the largest integration dependency from the minimal path.
 5. **Public-serving security.** XSS, SSRF, and path-traversal fail-states are
    enumerated (§7.4–§7.6). These are standard webhost hardening requirements and
    are feasible within the minimal scope.
-6. **MCP surface is OPEN** (`docs/pending.md` #2). D4 requires parity, but the
-   exact MCP tool set is not enumerated. This design enumerates a **PROVISIONAL**
-   MCP surface (§5.9) to be reconciled when #2 resolves (decision
-   MCP-SURFACE-DEFERRED).
+6. **MCP surface was OPEN** (`docs/pending.md` #2). D4 requires parity, but the
+   exact MCP tool set was not enumerated. This design enumerated a **PROVISIONAL**
+   MCP surface (§5.9) to be reconciled when #2 resolved (decision
+   MCP-SURFACE-DEFERRED). **RESOLVED (2026-09-01, Unit D):** the §5.9 tool set is
+   now the implemented MCP surface.
 
 **Conclusion.** Astral is feasible as a feature-minimal business webhost. The
 VPS/DNS/TLS-at-host model and the in-app editor are both feasible within the
-minimal scope. The one OPEN item (MCP surface) is a documentation/contract-
+minimal scope. The one OPEN item (MCP surface) was a documentation/contract-
 resolution task, not an architectural blocker; the PROVISIONAL MCP pins in §5.9
-keep the TestWriter unblocked.
+kept the TestWriter unblocked. **Unit D (2026-09-01) resolved it** — the MCP
+surface is now implemented and green.
 
 ---
 
@@ -215,12 +219,25 @@ contentHash)` and an honored `state` field. (baseline §4.2)
 - optional **slug** and **title**;
 - the **source tool** identifier.
 
-**Idempotency requirement (canonical, decision GRAPH-PUSH-FORMAT).** A push is
-**idempotent per unit id + content hash** (idempotency key `(unitId, revision,
-contentHash)`): re-pushing the same unit id with the same content hash is a
-no-op that returns success without changing state or timestamps; a push with a
-different content hash **updates** the existing unit (replaces the graph, bumps
-the revision). (baseline §4.2)
+**Canonical serialization (GAP-7 resolved).** The content hash is **SHA-256 of
+the canonical serialized graph**. The canonical serialization is the graph
+serialized as **JSON with object keys sorted lexicographically (recursively, at
+every nesting level)**, with **no insignificant whitespace** (compact JSON). This
+makes the content hash **tool-independent**: two tools pushing
+**semantically-identical** graphs — regardless of their internal key order —
+produce the **same** contentHash, so the idempotency discriminator
+`(unitId, contentHash)` (§5.2, decision GRAPH-PUSH-FORMAT) works **across
+tools**. A tool that hashes its own (non-canonical) serialization is a contract
+violation and a review finding.
+
+**Idempotency requirement (canonical, decision GRAPH-PUSH-FORMAT).** The
+idempotency discriminator is **`(unitId, contentHash)`** (GAP-1 resolved): a
+push with the same unit id and the same content hash is a **no-op** that returns
+success without changing the graph, state, or timestamps — but the stored
+**`revision` advances** if the pushed revision is higher (keeping the monotonic
+ordering key authoritative). A push with a **different content hash** **updates**
+the existing unit (replaces the graph, bumps the revision). The full idempotency
+key for a strict retry no-op is `(unitId, revision, contentHash)`. (baseline §4.2)
 
 **Monotonic `revision` ordering (reshape #9).** The **monotonic `revision`** is
 the **authoritative ordering key** for push conflict resolution — NOT the
@@ -235,10 +252,12 @@ last-modified).
 - New unit id → unit created with the pushed **`state`** (a pushed `PUBLISHED`
   unit is created `PUBLISHED` — auto-publish; a pushed `DRAFT` unit is created
   `DRAFT`).
-- Existing unit id, same content hash → no-op success (idempotent).
+- Existing unit id, same content hash → no-op success (idempotent); the stored
+  `revision` advances if the pushed revision is higher (GAP-1 resolved).
 - Existing unit id, different content hash, higher `revision` → unit updated
   (graph replaced, revision bumped); state unchanged (a DRAFT stays DRAFT, a
-  PUBLISHED stays PUBLISHED).
+  PUBLISHED stays PUBLISHED). A pusher-supplied **slug/title takes effect on
+  update** (subject to slug-uniqueness, §5.3) (GAP-2 resolved).
 - Existing unit id, stale `revision` (≤ stored) → rejected (§7.3).
 
 **Push authorization.** A push must be authenticated as coming from a known
@@ -251,7 +270,9 @@ The management surface lists, inspects, and mutates hosted units. It is reachabl
 through both the GUI and MCP (D4) — see §5.9 for the MCP mapping. (baseline §4.3)
 
 **Operations (each with a GUI and MCP form):**
-- **List units** — return all hosted units with their metadata and state.
+- **List units** — return all hosted units with their metadata and state, ordered
+  by monotonic `revision` ascending, tie-broken by unit id ascending (GAP-4
+  resolved).
 - **Get unit** — return a single unit's metadata and graph by unit id.
 - **Publish unit** — transition a DRAFT or UNPUBLISHED unit to PUBLISHED (served
   at its slug). Publishing a PUBLISHED unit is a no-op success.
@@ -276,9 +297,100 @@ metadata update that would create a duplicate slug is rejected (§7.5).
 A PUBLISHED unit is served over HTTP at `GET /<slug>`. A unit in any other state
 returns a **page-not-found** response (§7.7). (baseline §4.1, §6.6)
 
+**Slug grammar (GAP-3 resolved).** A slug must be a non-empty, non-whitespace
+string that does not start with `_` and does **not contain `/`** — `/` is
+reserved as the slug/asset separator for the §5.6 static-asset store, so a slug
+containing `/` is rejected (§5.2, §5.3).
+
 Serving is **local-first** (D2): it requires no Firmament connection. In the
 minimal pass, serving is the **public path** — the VPS serves PUBLISHED units
 directly over the internet at the configured domain(s) (§5.8).
+
+#### 5.4.1 HTTP surface (GAP-5 resolved)
+
+This subsection pins the **exact HTTP route spellings, methods, auth, request/
+response shapes, and error mapping** of the live surface, so integrations
+(Unit D MCP, Emerald/Astrographer push) target a stable contract. It is
+**authoritative** against the implementation (`src/server/index.ts`); where a
+route or status differs from the prose above, this subsection governs.
+
+**Serving (§5.4).**
+- `GET /<slug>` → **200** with the PUBLISHED unit as JSON (`HostedUnit`).
+- **404** (page not found, §7.7) if the slug has no PUBLISHED unit (the unit is
+  DRAFT, UNPUBLISHED, DELETED, or absent).
+- `GET /` → **200** with the site-level home + navigation (§5.7) — the
+  PUBLISHED units' titles/slugs and the navigation links between them
+  (`{ title?, units: [{slug, title?}], nav: [{slug, title?}] }`).
+- `GET /<slug>/<asset-path>` → **200** with the stored asset for a PUBLISHED
+  unit (§5.6); **404** (page not found, §7.7) if the slug has no PUBLISHED unit
+  or the asset is absent. Asset paths are validated against path-traversal
+  (§7.6); encoded `..` and absolute-path forms return **400**.
+- The root path `/` and any `/_`-prefixed path are **excluded from unit serving**
+  (reserved). `/_` is the management/push namespace (§5.4.1 below); `/` is the
+  site-level home (§5.7).
+- **Sanitization on serve (resolves the §7.4 ambiguity):** the served unit is
+  **sanitized (XSS, §7.4) and scanned for internal/private references (SSRF,
+  §7.5) before serving**; a unit whose content references an internal address is
+  rejected with **400**. Assets are served with `X-Content-Type-Options: nosniff`
+  and a content-type allowlist (§7.4).
+
+**Management + push surface — all under `/_astral/*`, gated by auth.**
+- Every `/_astral/*` request must carry `Authorization: Bearer <token>` where
+  `<token>` is a configured authorized token; otherwise **401** (unauthorized).
+- `POST /_astral/push` → **200** with the `PushResult`
+  (`{ outcome: 'created'|'noop'|'updated', unit }`). Body = the `PushRequest`
+  JSON (§5.2). The body must also carry `authToken` matching a configured token
+  (the ingestion-layer check, §7.2).
+- `GET /_astral/public-status` → **200** with the read-only `PublicStatus`
+  (`{ domain?, tlsStatus: { state, mode?, reason? }, available, reason? }`,
+  §5.8, §7.14) — the read-only public-serving status shared by the GUI and MCP
+  (`astral_get_public_status`, §5.9).
+- `POST /_astral/domain` → **200** with the `PublicStatus`; body =
+  `{ domain: string }` (§5.8 `astral_set_custom_domain`). **GUI-only**
+  (D4-CARVEOUT-SCOPE, §5.9); a malformed domain returns **400** (`malformed
+  domain`).
+- `POST /_astral/tls` → **200** with the `PublicStatus`; body =
+  `{ mode: "lets-encrypt" | "self-signed", certExpiresAt?: string }` (§5.8
+  `astral_configure_tls`). **GUI-only** (D4-CARVEOUT-SCOPE, §5.9); an invalid
+  `mode` returns **400** (`invalid tls mode`), a malformed `certExpiresAt`
+  returns **400** (`invalid tls config`).
+- `GET /_astral/units` → **200** with the list of non-DELETED units, ordered by
+  monotonic `revision` ascending, tie-broken by unit id ascending (GAP-4
+  resolved, §5.3).
+- `GET /_astral/units/<unitId>` → **200** with the unit; **404** (unit not
+  found, §7.13) if absent or DELETED.
+- `POST /_astral/units/<unitId>/publish` → **200**; **404** (unit not found) or
+  **409** (invalid transition / duplicate slug).
+- `POST /_astral/units/<unitId>/unpublish` → **200**; **404** or **409**.
+- `POST /_astral/units/<unitId>/delete` → **200**; **404** or **409**.
+- `POST /_astral/units/<unitId>/metadata` → **200**; body = `{ slug?, title? }`
+  (§5.3 `MetadataUpdate`); **404** or **409**.
+- `POST /_astral/units/<unitId>/assets` → **200** with the stored `Asset`
+  (`{ unitId, slug, path, content, contentType?, uploadedAt }`); body =
+  `{ path, content, contentType? }` (§5.6 `astral_upload_asset`); **404** (unit
+  not found) or **400** (path-traversal / invalid asset).
+- `GET /_astral/units/<unitId>/assets` → **200** with the unit's asset list
+  (§5.6 `astral_list_assets`); **404** (unit not found).
+- Any other `/_astral/*` path/op → **404** (unknown operation).
+
+**Error mapping (HTTP status → condition).**
+- **401** — missing/invalid Bearer token on `/_astral/*`.
+- **400** — malformed request body (JSON parse error), malformed request (bad
+  percent-encoding), and the push/domain validation errors: unsupported schema
+  version (§7.1), unauthorized push (§7.2), malformed graph (§7.12), malformed
+  push fields (state/revision/unitId/slug), asset path-traversal (§7.6), invalid
+  asset (§5.6), content referencing an internal address (SSRF, §7.5), malformed
+  domain (§5.8), invalid TLS mode (§5.8), invalid TLS config (§5.8).
+- **404** — page not found (§7.7), unit not found (§7.13), unknown `/_astral/*`
+  operation.
+- **409** — duplicate slug (§7.9), invalid state transition (§7.10), stale push
+  (§7.3), push to DELETED (§7.11).
+- **413** — request body over the configured cap (default 1 MiB).
+
+**Auth model.** The `/_astral/*` surface is gated by a **Bearer token** (HTTP
+layer); the push ingestion additionally requires the body `authToken` to match a
+configured token (domain layer). Both use the same configured `authorizedTokens`
+set (§5.2, §7.2).
 
 ### 5.5 In-app Provident-graph editor (authoring path, reshape #4)
 
@@ -346,8 +458,10 @@ is a GUI-only carve-out (§5.9) that is DEFERRED.
 ### 5.9 MCP surface (D4)
 
 D4 requires MCP-GUI parity for every non-security feature. The exact MCP surface
-is OPEN (`docs/pending.md` #2) and stays **PROVISIONAL** (decision
-MCP-SURFACE-DEFERRED). **PROVISIONAL MCP surface** for the minimal pass:
+was OPEN (`docs/pending.md` #2) and stayed **PROVISIONAL** (decision
+MCP-SURFACE-DEFERRED) until Unit D finalized it. **FINALIZED (2026-09-01, Unit
+D):** the tool set below is the implemented MCP surface, exposed at
+`POST /_astral/mcp` (auth-gated). **MCP surface** for the minimal pass:
 
 | MCP tool | Signature (provisional) | Maps to | Carve-out |
 | --- | --- | --- | --- |
@@ -607,15 +721,16 @@ analytics, or use a blog/CMS through the minimal pass.
 **Benefit.** Keeps the minimal scope to the core hosting contract; each is
 additive and does not change the hosted-unit model.
 
-### 8.8 MCP surface (`docs/pending.md` #2) — stays PROVISIONAL
-**Gap.** The exact MCP tool set per tool is not enumerated. This design pins a
+### 8.8 MCP surface (`docs/pending.md` #2) — RESOLVED (Unit D)
+**Gap.** The exact MCP tool set per tool was not enumerated. This design pinned a
 PROVISIONAL MCP surface (§5.9) for D4 parity.
 **Cost of resolving.** Enumerating the final MCP tool set and signatures across
 all tools; reconciling the provisional names in §5.9.
 **Benefit.** Makes D4 parity verifiable; lets a TestWriter derive the MCP
 fail-states (§7.8) and the parity rule (§5.9) against a stable surface. Per
-decision MCP-SURFACE-DEFERRED, the surface stays provisional until Astral's
-implementation pass finalizes it.
+decision MCP-SURFACE-DEFERRED, the surface stayed provisional until Astral's
+implementation pass finalized it. **RESOLVED (2026-09-01, Unit D):** the §5.9
+tool set is now the implemented MCP surface (`docs/specs/unit-d-greens.md`).
 
 ---
 
@@ -630,4 +745,4 @@ implementation pass finalizes it.
 - Interconnection design: `docs/integration-matrix.md` §4.2 (Firmament, Solomon).
 - MCP-GUI parity + carve-out: `docs/integration-matrix.md` §5.
 - Decisions: `docs/decisions.md` D1–D4, D2-CLARIFICATION, GRAPH-PUSH-FORMAT, D4-CARVEOUT-SCOPE, MCP-SURFACE-DEFERRED.
-- Open questions: `docs/architecture-overview.md` §8; `docs/integration-matrix.md` §7; `docs/pending.md` #2.
+- Open questions: `docs/architecture-overview.md` §8; `docs/integration-matrix.md` §7; `docs/pending.md` (MCP surface #2 now RESOLVED).

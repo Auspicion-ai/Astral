@@ -11,11 +11,15 @@ dir.
 
 ## OPEN / SPECULATIVE
 
-| Item | Date | Constraint / revisit condition |
+_(none — the MCP surface (D4) was the only OPEN item and is now RESOLVED.)_
+
+## RESOLVED
+
+| Item | Date | Resolution |
 | --- | --- | --- |
-| **MCP surface (D4)** — the exact MCP tool set per tool is not locked. The provisional set in `docs/specs/astral-mvp-design.md` §5.9 governs until Unit D finalizes it (decision MCP-SURFACE-DEFERRED). | 2026-08-31 | Finalize in Unit D (the MCP surface unit). |
-| **Push-to-DELETED semantics** — a push targeting a DELETED unit id is pinned as rejected (not resurrected), but this is a provisional per-contract pin to be finalized. | 2026-08-31 | Finalize in Unit A (the core webhost). |
-| **Push authorization mechanism** — a push must be authenticated as coming from a known suite tool, but the exact credential mechanism is OPEN. | 2026-08-31 | Design in Unit A (the core webhost). |
+| **MCP surface (D4)** — the exact MCP tool set per tool is not locked. The provisional set in `docs/specs/astral-mvp-design.md` §5.9 governs until Unit D finalizes it (decision MCP-SURFACE-DEFERRED). | 2026-08-31 | **RESOLVED (2026-09-01, Unit D).** The MCP surface is finalized and exposed at `POST /_astral/mcp` (auth-gated): the 13 provisional tools + the 3 GUI-only security-config carve-outs (§7.8, D4-CARVEOUT-SCOPE). Decision MCP-SURFACE-DEFERRED is resolved. Verified by `docs/specs/unit-d-greens.md` (27/27) and the un-parked Unit A/B/C live batteries (91/91 total). |
+| **Push-to-DELETED semantics** — a push targeting a DELETED unit id is pinned as rejected (not resurrected). | 2026-08-31 | Finalized in Unit A: `DeletedUnitPushError` (§7.11) rejects the push; the DELETED unit is not resurrected. Tested in `tests/unit-a-push.test.ts`. |
+| **Push authorization mechanism** — a push must be authenticated as coming from a known suite tool. | 2026-08-31 | Finalized in Unit A: the store accepts a configured `authorizedTokens` set; a push must carry a matching `authToken` (§7.2). The `/_astral/*` HTTP surface additionally requires a Bearer token. Tested in `tests/unit-a-push.test.ts` + `tests/unit-a-server.test.ts`. |
 
 ## UPSTREAM (imported constraints)
 

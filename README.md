@@ -11,8 +11,12 @@ behavior contract is `docs/specs/astral.md`; the feature-minimal design is
 
 ## Status
 
-**Project scaffolded (2026-09-01).** No source code yet. The implementation
-plan is in `docs/next-steps.md` (Units A–D).
+**All 4 units (A–D) implemented (2026-09-01).** 298 tests pass (Unit A 78 +
+Unit B 84 + Unit C 44 + Unit D 92), typecheck clean, build clean. Unit A (core
+webhost), Unit B (authoring + assets + site), Unit C (public serving), and
+Unit D (MCP surface) are DONE. The implementation plan is in
+`docs/next-steps.md` (Units A–D, all complete). The MCP surface is exposed at
+`POST /_astral/mcp` (auth-gated), finalizing decision MCP-SURFACE-DEFERRED.
 
 ## The four design constraints
 

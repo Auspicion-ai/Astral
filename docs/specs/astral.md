@@ -15,13 +15,13 @@ Astral is a **PLANNED** tool. This contract pins the behavior Astral's own repo
 must honor once it is built. It is derived from the top-level architecture
 (`docs/architecture-overview.md`), the directed integration edges
 (`docs/integration-matrix.md` §3.2), and the ACTIVE decisions
-(`docs/decisions.md`). One item that would finalize this contract remains OPEN
-and is flagged inline (§4.5, §7): the exact MCP surface (`docs/pending.md` #2).
+(`docs/decisions.md`). One item that would finalize this contract was OPEN
+and flagged inline (§4.5, §7): the exact MCP surface (`docs/pending.md` #2).
 The Provident graph-push format (`docs/pending.md` #9) and the D4
 security-configuration carve-out scope (`docs/pending.md` #10) are RESOLVED
-(decisions GRAPH-PUSH-FORMAT and D4-CARVEOUT-SCOPE). Until the MCP surface
-resolves, the provisional MCP pins in this contract govern and are marked
-**PROVISIONAL**.
+(decisions GRAPH-PUSH-FORMAT and D4-CARVEOUT-SCOPE). **The MCP surface is now
+RESOLVED (2026-09-01, Unit D)** — the provisional MCP pins in this contract
+(§4.5) are the implemented surface, exposed at `POST /_astral/mcp`.
 
 ---
 
@@ -89,9 +89,11 @@ mode) (`docs/decisions.md`), which removes the largest architectural risk.
    graph push schema version and idempotency guarantees are pinned:
    `provident-graph/1` is the canonical contract with mandatory idempotency
    `(unitId, revision, contentHash)` and an honored `state` field (§4.2).
-2. **MCP surface is OPEN** (`docs/pending.md` #2). D4 requires parity, but the
-   exact MCP tool set is not enumerated. This contract enumerates a
-   **PROVISIONAL** MCP surface (§4.5) to be reconciled when #2 resolves.
+2. **MCP surface was OPEN** (`docs/pending.md` #2). D4 requires parity, but the
+   exact MCP tool set was not enumerated. This contract enumerated a
+   **PROVISIONAL** MCP surface (§4.5) to be reconciled when #2 resolved.
+   **RESOLVED (2026-09-01, Unit D):** the §4.5 tool set is now the implemented
+   MCP surface.
 3. **D4 carve-out scope is RESOLVED** (decision D4-CARVEOUT-SCOPE). The precise
    set of "security configuration features" blocked from MCP is the minimum set
    (Firmament auth, Augur broker creds, TLS/secret management) + per-tool
@@ -104,8 +106,9 @@ mode) (`docs/decisions.md`), which removes the largest architectural risk.
    be compatible with the Provident graph model.
 
 **Conclusion.** Astral is feasible as specified. The one OPEN item (MCP surface)
-is a documentation/contract-resolution task, not an architectural blocker; the
-PROVISIONAL MCP pins in this contract keep the TestWriter unblocked.
+was a documentation/contract-resolution task, not an architectural blocker; the
+PROVISIONAL MCP pins in this contract kept the TestWriter unblocked. **Unit D
+(2026-09-01) resolved it** — the MCP surface is now implemented and green.
 
 ---
 
@@ -271,8 +274,9 @@ caching is enabled and to mark cached content as potentially stale.
 ### 4.5 MCP surface (D4)
 
 D4 requires MCP-GUI parity for every non-security feature. The exact MCP surface
-is OPEN (`docs/pending.md` #2). **PROVISIONAL MCP surface** (to be reconciled
-when #2 resolves):
+was OPEN (`docs/pending.md` #2). **FINALIZED (2026-09-01, Unit D):** the tool
+set below is the implemented MCP surface, exposed at `POST /_astral/mcp`
+(auth-gated). **MCP surface** (was PROVISIONAL until Unit D finalized it):
 
 | MCP tool | Signature (provisional) | Maps to (§4.3) | Carve-out |
 | --- | --- | --- | --- |
@@ -492,13 +496,15 @@ Astrographer, Astral, and Emerald contracts.
 **Benefit.** Finalizes §4.2 and §6.3; unblocks the push-side contracts of
 Astrographer (#2) and Emerald (#4); enables Cordis compliance verification.
 
-### 7.2 MCP surface (`docs/pending.md` #2)
-**Gap.** The exact MCP tool set per tool is not enumerated. This contract pins a
+### 7.2 MCP surface (`docs/pending.md` #2) — RESOLVED (Unit D)
+**Gap.** The exact MCP tool set per tool was not enumerated. This contract pinned a
 PROVISIONAL MCP surface (§4.5) for D4 parity.
 **Cost of resolving.** Enumerating the final MCP tool set and signatures across
 all tools; reconciling the provisional names in §4.5.
 **Benefit.** Makes D4 parity verifiable; lets a TestWriter derive the MCP
 fail-states (§6.7) and the parity rule (§4.5) against a stable surface.
+**RESOLVED (2026-09-01, Unit D):** the §4.5 tool set is now the implemented MCP
+surface (`docs/specs/unit-d-greens.md`).
 
 ### 7.3 D4 security-configuration carve-out scope — RESOLVED (decision
 D4-CARVEOUT-SCOPE)
@@ -529,7 +535,7 @@ configuration boundary (§4.4).
 - Layering: `docs/architecture-overview.md` §5.1–5.2 (Astral in Layer 2, on Layer 1).
 - Cross-cutting principles: `docs/architecture-overview.md` §6 (D1–D4).
 - Integration summary: `docs/architecture-overview.md` §7 (Astrographer→Astral, Emerald→Astral, Astral→Firmament).
-- Open questions: `docs/architecture-overview.md` §8; `docs/integration-matrix.md` §7; `docs/pending.md` #2.
+- Open questions: `docs/architecture-overview.md` §8; `docs/integration-matrix.md` §7; `docs/pending.md` (MCP surface #2 now RESOLVED).
 - Directed edges: `docs/integration-matrix.md` §3.2 #2/#3/#4/#8/#17.
 - Interconnection design: `docs/integration-matrix.md` §4.2 (Firmament, Solomon).
 - MCP-GUI parity + carve-out: `docs/integration-matrix.md` §5.

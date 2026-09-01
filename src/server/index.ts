@@ -1,0 +1,438 @@
+/**
+ * Astral — Unit A core webhost HTTP server.
+ *
+ * A thin HTTP wiring over the hosted-unit store: serves PUBLISHED units at
+ * `GET /<slug>` (§5.4) and exposes the push + management surface (§5.2, §5.3).
+ * The domain logic lives in `src/domain/*`; this file only wires it to HTTP.
+ *
+ * The `/_astral/*` management surface is gated behind the same `authorizedTokens`
+ * mechanism used for push (§5.3): a request without a valid bearer token is
+ * rejected with HTTP 401.
+ */
+import { createServer, IncomingMessage, ServerResponse } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import {
+  AssetPathTraversalError,
+  AssetStore,
+  InvalidAssetError,
+} from '../domain/assets';
+import {
+  InvalidTlsConfigError,
+  InvalidTlsModeError,
+  MalformedDomainError,
+  PublicStore,
+  TlsMode,
+} from '../domain/public';
+import { sanitizeUnit } from '../domain/render';
+import { MalformedSiteConfigError, SiteConfig, SiteStore } from '../domain/site';
+import { HostedUnitStore } from '../domain/store';
+import {
+  AstralMcpServer,
+  McpArgumentError,
+  McpToolNotAvailableError,
+  UnknownMcpToolError,
+} from '../mcp/server';
+import { assertSafeContent, SsrfBlockedError } from '../domain/ssrf';
+import {
+  DeletedUnitPushError,
+  DuplicateSlugError,
+  InvalidStateTransitionError,
+  MalformedGraphError,
+  MalformedPushError,
+  PageNotFoundError,
+  PushRequest,
+  StalePushError,
+  SUPPORTED_SCHEMA_VERSION,
+  UnitNotFoundError,
+  UnsupportedSchemaVersionError,
+} from '../domain/types';
+
+/** Default cap on a management/push request body (bytes). */
+export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+
+/** Thrown when a request body exceeds the configured cap (→ HTTP 413). */
+export class BodyTooLargeError extends Error {
+  constructor(message = 'Request body too large') {
+    super(message);
+    this.name = 'BodyTooLargeError';
+  }
+}
+
+/** Options for `createAstralServer`. */
+export interface AstralServerOptions {
+  /** Tokens accepted as known suite tools for the `/_astral/*` surface (§7.2). */
+  authorizedTokens?: string[];
+  /** An existing store to wire (defaults to a fresh store with the tokens). */
+  store?: HostedUnitStore;
+  /** An existing asset store to wire (defaults to one over the store, §5.6). */
+  assetStore?: AssetStore;
+  /** An existing site store to wire (defaults to one over the store, §5.7). */
+  siteStore?: SiteStore;
+  /** An existing public-serving store to wire (defaults to a fresh one, §5.8). */
+  publicStore?: PublicStore;
+  /** Maximum accepted request body size in bytes (default 1 MiB). */
+  maxBodyBytes?: number;
+}
+
+/**
+ * Create an Astral core webhost HTTP server. The returned server is NOT
+ * listening; callers (or the CLI entry) must call `server.listen()`.
+ */
+export function createAstralServer(options: AstralServerOptions = {}): ReturnType<typeof createServer> {
+  const tokens = new Set(options.authorizedTokens ?? []);
+  const store = options.store ?? new HostedUnitStore({ authorizedTokens: [...tokens] });
+  const assetStore = options.assetStore ?? new AssetStore(store);
+  const siteStore = options.siteStore ?? new SiteStore(store);
+  const publicStore = options.publicStore ?? new PublicStore();
+  const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+
+  // §5.9 — the MCP dispatch surface over the same domain stores. The MCP server
+  // uses the first authorized token as its push credential (any accepted token
+  // works; with none, push/edit fail with UnauthorizedPushError, §7.2).
+  const mcp = new AstralMcpServer({
+    store,
+    assetStore,
+    siteStore,
+    publicStore,
+    authToken: tokens.size > 0 ? [...tokens][0] : undefined,
+  });
+
+  /** §5.3 — a `/_astral/*` request must carry a known bearer token. */
+  function isAuthorized(req: IncomingMessage): boolean {
+    const header = req.headers.authorization;
+    if (!header) return false;
+    const match = /^Bearer\s+(.+)$/.exec(header);
+    return match ? tokens.has(match[1]) : false;
+  }
+
+  function readBody(req: IncomingMessage): Promise<string> {
+    return new Promise((resolve, reject) => {
+      let data = '';
+      let size = 0;
+      let tooLarge = false;
+      req.on('data', (chunk) => {
+        if (tooLarge) return;
+        size += chunk.length;
+        if (size > maxBodyBytes) {
+          tooLarge = true;
+          reject(new BodyTooLargeError());
+          // Drain the rest of the request so the connection can be closed
+          // cleanly after the 413 response is sent.
+          req.resume();
+          return;
+        }
+        data += chunk;
+      });
+      req.on('end', () => resolve(data));
+      req.on('error', reject);
+    });
+  }
+
+  function sendJson(res: ServerResponse, status: number, body: unknown): void {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+  }
+
+  function sendError(res: ServerResponse, status: number, message: string): void {
+    sendJson(res, status, { error: message });
+  }
+
+  /**
+   * §5.4/§7.4/§7.5 — serve a PUBLISHED unit at its slug: content is sanitized
+   * (XSS) and scanned for internal/private references (SSRF) before serving.
+   */
+  function serveUnit(res: ServerResponse, slug: string): void {
+    const unit = store.serve(slug);
+    const sanitized = sanitizeUnit(unit);
+    // §7.5 — reject content that would trigger a fetch to an internal address.
+    for (const node of sanitized.graph.nodes) {
+      if (node.type === 'text' && typeof node.content === 'string') {
+        assertSafeContent(node.content);
+      }
+    }
+    sendJson(res, 200, sanitized);
+  }
+
+  return createServer(async (req, res) => {
+    // Use the raw request target (not URL-normalized) so `..` traversal in an
+    // asset path is preserved for §7.6 rejection rather than collapsed.
+    const rawUrl = req.url ?? '/';
+    const queryIndex = rawUrl.indexOf('?');
+    const path = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
+
+    try {
+      // §5.7 — site-level home at the root path.
+      if (req.method === 'GET' && path === '/') {
+        sendJson(res, 200, siteStore.getHome());
+        return;
+      }
+
+      // §5.4/§5.6 — serve a PUBLISHED unit at its slug, or an asset at
+      // `GET /<slug>/<asset-path>`.
+      if (req.method === 'GET' && path !== '/' && !path.startsWith('/_')) {
+        const segments = path.slice(1).split('/');
+        // §5.4.1 — a trailing slash on a unit URL is treated as the unit route.
+        if (segments.length === 1 || (segments.length === 2 && segments[1] === '')) {
+          serveUnit(res, decodeURIComponent(segments[0]));
+          return;
+        }
+        // §5.6 — asset request: GET /<slug>/<asset-path> (PUBLISHED only).
+        // The path is passed raw; `serveAsset` normalizes (decodes) it once.
+        const slug = decodeURIComponent(segments[0]);
+        const assetPath = segments.slice(1).join('/');
+        const asset = assetStore.serveAsset(slug, assetPath);
+        // §7.5 — scan asset content for internal/private references.
+        assertSafeContent(asset.content);
+        res.writeHead(200, {
+          'Content-Type': asset.contentType ?? 'application/octet-stream',
+          // §7.4 — never let the browser sniff a client-controlled content type.
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(asset.content);
+        return;
+      }
+
+      // Management + push surface under /_astral/... (§5.3, gated by token).
+      if (path.startsWith('/_astral/')) {
+        if (!isAuthorized(req)) {
+          sendError(res, 401, 'unauthorized');
+          return;
+        }
+        const action = path.slice('/_astral/'.length);
+        // §5.9 — MCP dispatch: POST /_astral/mcp { tool, args? } → { result }.
+        if (req.method === 'POST' && action === 'mcp') {
+          const body = JSON.parse(await readBody(req)) as {
+            tool?: string;
+            args?: unknown;
+          };
+          if (typeof body.tool !== 'string' || body.tool.length === 0) {
+            sendError(res, 400, 'missing tool');
+            return;
+          }
+          try {
+            const result = mcp.callTool(
+              body.tool,
+              (body.args ?? {}) as Record<string, unknown>,
+            );
+            sendJson(res, 200, { result });
+          } catch (err) {
+            // §7.8 — a security-config tool is not available via MCP.
+            if (err instanceof McpToolNotAvailableError) {
+              sendError(res, 400, err.message);
+              return;
+            }
+            if (err instanceof UnknownMcpToolError) {
+              sendError(res, 404, 'unknown tool');
+              return;
+            }
+            // Domain errors (unknown unit, stale push, traversal, ...) are
+            // mapped to their existing HTTP statuses by the outer handler.
+            throw err;
+          }
+          return;
+        }
+        if (req.method === 'POST' && action === 'push') {
+          const body = JSON.parse(await readBody(req)) as PushRequest;
+          const result = store.push(body);
+          sendJson(res, 200, result);
+          return;
+        }
+        // §5.8/§5.9 — read-only public-serving status (shared by GUI + MCP).
+        if (req.method === 'GET' && action === 'public-status') {
+          sendJson(res, 200, publicStore.getPublicStatus());
+          return;
+        }
+        // §5.7/§5.9 — site-level config (GUI form of astral_set/get_site_config,
+        // H2 D4 parity). Auth-gated like the rest of the /_astral/* surface.
+        if (req.method === 'GET' && action === 'site-config') {
+          sendJson(res, 200, siteStore.getConfig());
+          return;
+        }
+        if (req.method === 'POST' && action === 'site-config') {
+          const body = JSON.parse(await readBody(req)) as SiteConfig;
+          sendJson(res, 200, siteStore.setConfig(body));
+          return;
+        }
+        // §5.8 — set the custom domain (GUI-only, D4 carve-out).
+        if (req.method === 'POST' && action === 'domain') {
+          const body = JSON.parse(await readBody(req)) as { domain?: string };
+          sendJson(res, 200, publicStore.setCustomDomain(body.domain ?? ''));
+          return;
+        }
+        // §5.8 — configure TLS (GUI-only, D4 carve-out).
+        if (req.method === 'POST' && action === 'tls') {
+          const body = JSON.parse(await readBody(req)) as {
+            mode?: string;
+            certExpiresAt?: string;
+          };
+          sendJson(
+            res,
+            200,
+            publicStore.configureTls(body.mode as TlsMode, body.certExpiresAt),
+          );
+          return;
+        }
+        if (req.method === 'GET' && action === 'units') {
+          sendJson(res, 200, store.list());
+          return;
+        }
+        if (req.method === 'GET' && action.startsWith('units/')) {
+          const rest = action.slice('units/'.length);
+          if (rest.endsWith('/assets')) {
+            // §5.6 — list a unit's assets.
+            const unitId = decodeURIComponent(rest.slice(0, -'/assets'.length));
+            sendJson(res, 200, assetStore.listAssets(unitId));
+            return;
+          }
+          const unitId = decodeURIComponent(rest);
+          sendJson(res, 200, store.get(unitId));
+          return;
+        }
+        if (req.method === 'POST' && action.startsWith('units/')) {
+          const rest = action.slice('units/'.length);
+          const slash = rest.indexOf('/');
+          const unitId = decodeURIComponent(slash === -1 ? rest : rest.slice(0, slash));
+          const op = slash === -1 ? '' : rest.slice(slash + 1);
+          // §5.4.1 — only ops that need a body (metadata/assets) parse it;
+          // publish/unpublish/delete ignore the body entirely.
+          if (op === 'publish') {
+            sendJson(res, 200, store.publish(unitId));
+          } else if (op === 'unpublish') {
+            sendJson(res, 200, store.unpublish(unitId));
+          } else if (op === 'delete') {
+            sendJson(res, 200, store.delete(unitId));
+          } else if (op === 'metadata') {
+            const raw = await readBody(req);
+            const body = raw ? JSON.parse(raw) : {};
+            sendJson(res, 200, store.updateMetadata(unitId, body));
+          } else if (op === 'assets') {
+            // §5.6 — upload an asset under a unit.
+            const raw = await readBody(req);
+            const body = raw ? JSON.parse(raw) : {};
+            sendJson(
+              res,
+              200,
+              assetStore.uploadAsset(unitId, body.path, body.content, {
+                contentType: body.contentType,
+              }),
+            );
+          } else {
+            sendError(res, 404, 'unknown operation');
+          }
+          return;
+        }
+      }
+
+      sendError(res, 404, 'not found');
+    } catch (err) {
+      if (err instanceof PageNotFoundError) {
+        sendError(res, 404, 'page not found');
+        return;
+      }
+      if (err instanceof UnitNotFoundError) {
+        sendError(res, 404, 'unit not found');
+        return;
+      }
+      if (err instanceof AssetPathTraversalError) {
+        sendError(res, 400, 'asset path traversal rejected');
+        return;
+      }
+      if (err instanceof InvalidAssetError) {
+        sendError(res, 400, 'invalid asset');
+        return;
+      }
+      if (err instanceof SsrfBlockedError) {
+        sendError(res, 400, 'content references an internal address');
+        return;
+      }
+      if (err instanceof DuplicateSlugError || err instanceof InvalidStateTransitionError) {
+        sendError(res, 409, err.message);
+        return;
+      }
+      // H6 — push/edit fail-states get distinct statuses/messages instead of
+      // collapsing to the generic 400.
+      if (err instanceof StalePushError) {
+        sendError(res, 409, 'stale push revision');
+        return;
+      }
+      if (err instanceof DeletedUnitPushError) {
+        sendError(res, 409, 'push to a deleted unit is rejected');
+        return;
+      }
+      if (err instanceof MalformedGraphError) {
+        sendError(res, 400, 'malformed graph payload');
+        return;
+      }
+      if (err instanceof UnsupportedSchemaVersionError) {
+        sendError(res, 400, 'unsupported schema version');
+        return;
+      }
+      if (err instanceof MalformedPushError) {
+        sendError(res, 400, 'malformed request');
+        return;
+      }
+      if (err instanceof MalformedDomainError) {
+        sendError(res, 400, 'malformed domain');
+        return;
+      }
+      if (err instanceof InvalidTlsModeError) {
+        sendError(res, 400, 'invalid tls mode');
+        return;
+      }
+      if (err instanceof InvalidTlsConfigError) {
+        sendError(res, 400, 'invalid tls config');
+        return;
+      }
+      if (err instanceof MalformedSiteConfigError) {
+        sendError(res, 400, 'malformed site config');
+        return;
+      }
+      if (err instanceof McpArgumentError) {
+        sendError(res, 400, err.message);
+        return;
+      }
+      if (err instanceof BodyTooLargeError) {
+        sendError(res, 413, 'request body too large');
+        return;
+      }
+      if (err instanceof SyntaxError) {
+        sendError(res, 400, 'malformed request body');
+        return;
+      }
+      if (err instanceof URIError) {
+        sendError(res, 400, 'malformed request');
+        return;
+      }
+      // §5.4.1 — the generic 400 fallback must not leak internal error details.
+      // eslint-disable-next-line no-console
+      console.error('Astral request failed:', err);
+      sendError(res, 400, 'bad request');
+    }
+  });
+}
+
+/** True when this module is the CLI entry point (not imported by tests). */
+function isMainModule(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return import.meta.url === pathToFileURL(entry).href;
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
+  const PORT = Number(process.env.PORT ?? 3080);
+  const AUTH_TOKENS = (process.env.ASTRAL_TOKENS ?? '')
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const server = createAstralServer({ authorizedTokens: AUTH_TOKENS });
+  server.listen(PORT, () => {
+    // eslint-disable-next-line no-console
+    console.log(`Astral core webhost listening on http://localhost:${PORT}`);
+    // eslint-disable-next-line no-console
+    console.log(`Supported schema version: ${SUPPORTED_SCHEMA_VERSION}`);
+  });
+}

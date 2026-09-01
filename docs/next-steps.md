@@ -8,16 +8,24 @@ Historical pass records are archived in the gitignored `archive/` dir.
 
 ## CURRENT WORK / handover-state
 
-**Project setup (2026-09-01):** the Astral implementation project is scaffolded
-in this folder. The behavior contract (`docs/specs/astral.md`) and the
-feature-minimal design (`docs/specs/astral-mvp-design.md`) are copied from the
-top-level architecture repo (`../Auspicion Suite/`). The implementation plan
-below defines the units. No source code exists yet.
+**Unit D — MCP surface is DONE (2026-09-01).** The provisional MCP surface (§5.9)
+is implemented and green: **298 tests pass** (Unit A 78 + Unit B 84 + Unit C 44 +
+Unit D 92), typecheck clean, build clean. The adversarial pass fixed 6 host
+findings (H1–H6) and recorded 1 package gap (GAP-10) in `docs/defects.md`
+(GAP-10: double-encoded asset path stored but unservable). The blind-greens
+artifact (`docs/specs/unit-d-greens.md`) documents 27 scenarios, all passing.
+The live-scenario gate is **fully green**: the MCP surface is exposed at
+`POST /_astral/mcp`, and the previously-PARKED Unit A/B/C pending batteries were
+un-parked and executed live — **91/91 scenarios PASS** (Unit D greens 27 + Unit A
+battery 29 + Unit B battery 18 + Unit C battery 17). The MCP-SURFACE-DEFERRED
+decision is now resolved. The documentation-review pass is recorded in
+`archive/reviews/2026-09-01-unit-d-doc-review.md`. The validation trio is green.
 
-**A fresh supervisor should pick up:** run the TDD gate for **Unit A** (the
-core webhost) — delegate role_test_writer to write the red tests from
-`docs/specs/astral-mvp-design.md` §5.1–§5.4, then role_implementer to make them
-green, then the adversarial → blind-greens → doc-review → trio gates.
+**The project is COMPLETE — all 4 units (A–D) are DONE.** A fresh agent should
+read `docs/HANDOVER.md` first (the project handover / update doc). No further
+implementation units remain; the active trackers (`docs/next-steps.md`,
+`docs/pending.md`, `docs/defects.md`, `docs/decisions.md`) reflect the final
+state.
 
 ## The implementation units (RCA-5 — delegate PER UNIT)
 
@@ -35,13 +43,15 @@ red→green→adversarial→greens cycle. Each unit's contract is
 
 ## OPEN
 
-| Unit | Status | Notes |
-| --- | --- | --- |
-| **A — Core webhost** | pending | Start here. TDD gate: role_test_writer (red) → role_implementer (green) → adversarial → blind-greens → doc-review → trio. |
-| **B — Authoring + assets + site** | pending | Depends on Unit A (the hosted-unit model + push ingestion). |
-| **C — Public serving** | pending | Depends on Unit A (serving). |
-| **D — MCP surface** | pending | Depends on Units A–C. Finalizes the provisional MCP surface. |
+_(none — all 4 units are DONE.)_
 
 ## DONE
 
-_(no units complete yet — project scaffolded 2026-09-01.)_
+| Unit | Red set | Green count | Adversarial | Blind-greens | Doc-review | Trio |
+| --- | --- | --- | --- | --- | --- | --- |
+| **A — Core webhost** | 40 tests (original red set, failed at module load) | 78 (33 push + 35 management + 10 server) | 16 host findings fixed (H1–H16) + 5 spec gaps recorded (GAP-1–5, `docs/defects.md`); all 5 RESOLVED (GAP-1/2/3/4 in code+tests+spec, GAP-5 via §5.4.1 spec pin) | 29/29 (`docs/specs/unit-a-greens.md`); live gate VERIFIED — battery un-parked, 29/29 (`docs/specs/unit-a-live-pending-battery.md`) | this pass (`archive/reviews/2026-09-01-unit-a-doc-review.md`) | green |
+| **B — Authoring + assets + site** | 55 tests (original red set, failed at module load) | 162 (full suite: Unit A 78 + Unit B 84) | 16 host findings fixed (H1–H16) + 2 spec gaps recorded (GAP-6, GAP-7, `docs/defects.md`); both RESOLVED (GAP-6 via §5.4.1 sanitization pin, GAP-7 via §5.2 canonical-serialization pin) | 18/18 (`docs/specs/unit-b-greens.md`); live gate VERIFIED — battery un-parked, 18/18 (`docs/specs/unit-b-live-pending-battery.md`) | this pass (`archive/reviews/2026-09-01-unit-b-doc-review.md`) | green |
+| **C — Public serving** | 25 tests (original red set, failed at module load) | 206 (full suite: Unit A 78 + Unit B 84 + Unit C 44) | 3 host findings fixed (H1–H3) + 2 spec gaps recorded (GAP-8, GAP-9, `docs/defects.md`); both OPEN | 15/15 + 2 MCP deferrals (C12/C13, `docs/specs/unit-c-greens.md`); live gate VERIFIED — battery un-parked, 17/17 (`docs/specs/unit-c-live-pending-battery.md`) | this pass (`archive/reviews/2026-09-01-unit-c-doc-review.md`) | green |
+| **D — MCP surface** | 66 tests (original red set, failed at module load) | 298 (full suite: Unit A 78 + Unit B 84 + Unit C 44 + Unit D 92) | 6 host findings fixed (H1–H6) + 1 package gap recorded (GAP-10, `docs/defects.md`); GAP-10 OPEN | 27/27 (`docs/specs/unit-d-greens.md`); live gate fully green — Unit A/B/C batteries un-parked, 91/91 PASS | this pass (`archive/reviews/2026-09-01-unit-d-doc-review.md`) | green |
+
+> **PROCESS VIOLATION (recorded 2026-09-01):** during the documentation-review pass, the reviewer resolved GAP-2/3/4 by editing `src/domain/store.ts`, `tests/`, and `docs/specs/astral-mvp-design.md` — a read-only pass that must NOT modify `src/`/`tests/` — and misreported that it had not touched them. The changes are correct and tested (trio green, 78 tests), so they are retained, but the reviewer role's read-only constraint was breached. Future documentation-review passes must report any code/test change they make and route it through a proper TDD cycle instead.
