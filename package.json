@@ -1,0 +1,25 @@
+{
+  "name": "astral",
+  "version": "0.1.0",
+  "description": "Auspicion Suite webhost — a locally-runnable webhost for business online presence. Hosts Provident-graph units, serves them over HTTP, and provides a management surface (feature-minimal build).",
+  "license": "AGPL-3.0",
+  "type": "module",
+  "main": "dist/server/index.js",
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && esbuild src/server/index.ts --bundle --platform=node --format=esm --outfile=dist/server/index.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "start": "npm run build && node dist/server/index.js"
+  },
+  "dependencies": {
+    "provident-ssr": "^0.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  }
+}
