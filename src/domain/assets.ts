@@ -135,16 +135,35 @@ export class AssetStore {
   }
 }
 
-/** §5.6 — decode a percent-encoded asset path to its canonical form. */
+/**
+ * §5.6 — decode a percent-encoded asset path to its single canonical form.
+ *
+ * GAP-10: decode fully (until stable) so a double-encoded traversal such as
+ * `%252e%252e/secret` collapses to `../secret` and is rejected at upload,
+ * rather than being stored in a form that serveAsset would later reject. A
+ * fully-decoded stored path is always servable (serving decodes to the same
+ * canonical form), so no stored-but-unservable state can arise.
+ */
 function normalizeAssetPath(path: string): string {
   if (typeof path !== 'string') {
     throw new InvalidAssetError('Asset path must be a string');
   }
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    throw new InvalidAssetError('Malformed asset path');
+  let decoded = path;
+  // Each decodeURIComponent pass either shrinks the string or leaves it
+  // unchanged, so this terminates; the cap guards pathological inputs.
+  for (let i = 0; i < 20; i++) {
+    let next: string;
+    try {
+      next = decodeURIComponent(decoded);
+    } catch {
+      throw new InvalidAssetError('Malformed asset path');
+    }
+    if (next === decoded) {
+      return decoded;
+    }
+    decoded = next;
   }
+  return decoded;
 }
 
 /** §7.6 — reject `..` traversal, absolute paths, and whitespace-only paths. */

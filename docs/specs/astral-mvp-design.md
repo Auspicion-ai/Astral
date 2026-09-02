@@ -448,6 +448,14 @@ overriding reshapes #2/#3).
 - **Read-only status.** Astral surfaces the **active domain** and **TLS status**
   **read-only** through both surfaces (§5.9: `astral_get_public_status`).
 
+**Domain grammar (GAP-8 resolved).** A custom domain is a **non-empty string of
+dot-separated ASCII hostname labels**. Each label is **alphanumeric with internal
+hyphens only** — no leading/trailing hyphen, no `_`. Rejected: control
+characters, whitespace (including internal), `/` (path ambiguity), `:`
+(port), `..` / leading / trailing dot (empty labels), **single-label** (no-dot)
+domains, `_`-prefixed or otherwise non-alphanumeric labels, and non-ASCII (IDN)
+labels. `setCustomDomain` validation is spec-driven by this grammar (§5.8).
+
 **Firmament bridge is DEFERRED.** The Firmament bridge is an **optional, deferred
 mechanism** for NAT/intranet scenarios where a tunnel is needed — NOT the primary
 public-serving path in the minimal pass. The minimal pass's public path is direct
@@ -663,7 +671,12 @@ list-assets operation targets a unit id that does not exist (§5.3, §5.6).
 cert issued, cert expired, domain not configured) (§5.8).
 **Result:** `astral_get_public_status` reports the unavailable/error state
 read-only; the public-serving path may be unavailable until TLS/domain config is
-resolved (GUI-only, §5.9).
+resolved (GUI-only, §5.9). **(GAP-9 resolved)** A **present-but-undeterminable
+`certExpiresAt`** — an expiry that is present but unparseable/malformed — also
+makes the TLS status **unavailable (read-only)**: `getPublicStatus` reports
+`available: false` with reason `"invalid cert expiry"`, and `configureTls`
+rejects a non-string `certExpiresAt` with a typed `InvalidTlsConfigError`
+(§5.8).
 
 ---
 

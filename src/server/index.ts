@@ -10,6 +10,7 @@
  * rejected with HTTP 401.
  */
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {
   AssetPathTraversalError,
@@ -23,7 +24,7 @@ import {
   PublicStore,
   TlsMode,
 } from '../domain/public';
-import { sanitizeUnit } from '../domain/render';
+import { renderUnit, sanitizeUnit } from '../domain/render';
 import { MalformedSiteConfigError, SiteConfig, SiteStore } from '../domain/site';
 import { HostedUnitStore } from '../domain/store';
 import {
@@ -32,6 +33,7 @@ import {
   McpToolNotAvailableError,
   UnknownMcpToolError,
 } from '../mcp/server';
+import { handleMcpRequest, JsonRpcMessage } from '../mcp/protocol';
 import { assertSafeContent, SsrfBlockedError } from '../domain/ssrf';
 import {
   DeletedUnitPushError,
@@ -49,6 +51,11 @@ import {
 
 /** Default cap on a management/push request body (bytes). */
 export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024; // 1 MiB
+
+/** Generate an MCP streamable-http session id (returned on `initialize`). */
+function createMcpSessionId(): string {
+  return randomUUID();
+}
 
 /** Thrown when a request body exceeds the configured cap (→ HTTP 413). */
 export class BodyTooLargeError extends Error {
@@ -141,10 +148,33 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
    * §5.4/§7.4/§7.5 — serve a PUBLISHED unit at its slug: content is sanitized
    * (XSS) and scanned for internal/private references (SSRF) before serving.
    */
+  /**
+   * §5.4 — serve a PUBLISHED unit at its slug as rendered HTML (SSR) so the
+   * browser can render the page. Content is sanitized (XSS, §7.4) and scanned
+   * for internal/private references (SSRF, §7.5) before rendering.
+   */
   function serveUnit(res: ServerResponse, slug: string): void {
     const unit = store.serve(slug);
     const sanitized = sanitizeUnit(unit);
     // §7.5 — reject content that would trigger a fetch to an internal address.
+    for (const node of sanitized.graph.nodes) {
+      if (node.type === 'text' && typeof node.content === 'string') {
+        assertSafeContent(node.content);
+      }
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(renderUnit(sanitized));
+  }
+
+  /**
+   * §5.4 — serve a PUBLISHED unit's raw graph + metadata as JSON. This is the
+   * explicit request for the Provident graph (services that only want the data,
+   * not the rendered page). Content is still sanitized (XSS, §7.4) and scanned
+   * for internal/private references (SSRF, §7.5).
+   */
+  function serveUnitJson(res: ServerResponse, slug: string): void {
+    const unit = store.serve(slug);
+    const sanitized = sanitizeUnit(unit);
     for (const node of sanitized.graph.nodes) {
       if (node.type === 'text' && typeof node.content === 'string') {
         assertSafeContent(node.content);
@@ -167,13 +197,67 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
         return;
       }
 
+      // §5.9 — standard MCP protocol endpoint (JSON-RPC 2.0 over streamable-http),
+      // consumed by MCP clients (e.g. the DeepSeek Harness dsh-mcp-client).
+      if (path === '/mcp') {
+        if (!isAuthorized(req)) {
+          sendError(res, 401, 'unauthorized');
+          return;
+        }
+        // The MCP streamable-http client opens a GET SSE stream after
+        // `notifications/initialized` for server-initiated messages. Keep it
+        // open with a periodic heartbeat; the client uses POST for requests.
+        if (req.method === 'GET') {
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache',
+            Connection: 'keep-alive',
+          });
+          res.write(': connected\n\n');
+          const heartbeat = setInterval(() => {
+            res.write(': ping\n\n');
+          }, 15000);
+          req.on('close', () => clearInterval(heartbeat));
+          return;
+        }
+        if (req.method === 'POST') {
+          const raw = await readBody(req);
+          const message = JSON.parse(raw) as JsonRpcMessage;
+          const response = handleMcpRequest(mcp, message);
+          if (response === null) {
+            // A notification — no response body (202 Accepted).
+            res.writeHead(202, { 'Content-Type': 'application/json' });
+            res.end();
+            return;
+          }
+          // §5.9 — return a session id on `initialize` so the client can send
+          // it back on subsequent requests (MCP streamable-http session).
+          const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+          if (message.method === 'initialize') {
+            headers['mcp-session-id'] = createMcpSessionId();
+          }
+          res.writeHead(200, headers);
+          res.end(JSON.stringify(response));
+          return;
+        }
+        sendError(res, 405, 'method not allowed');
+        return;
+      }
+
       // §5.4/§5.6 — serve a PUBLISHED unit at its slug, or an asset at
       // `GET /<slug>/<asset-path>`.
       if (req.method === 'GET' && path !== '/' && !path.startsWith('/_')) {
         const segments = path.slice(1).split('/');
         // §5.4.1 — a trailing slash on a unit URL is treated as the unit route.
         if (segments.length === 1 || (segments.length === 2 && segments[1] === '')) {
-          serveUnit(res, decodeURIComponent(segments[0]));
+          const rawSlug = decodeURIComponent(segments[0]);
+          // §5.4 — `GET /<slug>` serves rendered HTML (SSR); `GET /<slug>.json`
+          // is the explicit request for the raw Provident graph + metadata.
+          if (rawSlug.endsWith('.json')) {
+            serveUnitJson(res, rawSlug.slice(0, -'.json'.length));
+          } else {
+            serveUnit(res, rawSlug);
+          }
           return;
         }
         // §5.6 — asset request: GET /<slug>/<asset-path> (PUBLISHED only).

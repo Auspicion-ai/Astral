@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AssetStore, AssetPathTraversalError } from '../src/domain/assets';
+import { AssetStore, AssetPathTraversalError, Asset } from '../src/domain/assets';
 import { PageNotFoundError, UnitNotFoundError } from '../src/domain/types';
 import { makePush, makeStore } from './helpers';
 
@@ -199,6 +199,64 @@ describe('Unit B — static-asset store (§5.6)', () => {
       );
       const assets = new AssetStore(store);
       expect(() => assets.serveAsset('about', '../secret.txt')).toThrow(AssetPathTraversalError);
+    });
+  });
+
+  describe('GAP-10 — double-encoded asset path (§5.6/§7.6)', () => {
+    // A PUBLISHED unit to upload/serve under.
+    function publishedAssets(): AssetStore {
+      const store = makeStore();
+      store.push(
+        makePush({ unitId: 'u1', slug: 'about', state: 'PUBLISHED', contentHash: 'h1', revision: 1 }),
+      );
+      return new AssetStore(store);
+    }
+
+    it('rejects a double-encoded traversal path at upload (§7.6)', () => {
+      const assets = publishedAssets();
+      // '%252e%252e/secret' decodes once to '%2e%2e/secret' (not '..'), so the
+      // current implementation stores it. The fix must reject it: it decodes to
+      // a traversal and must never be stored.
+      expect(() => assets.uploadAsset('u1', '%252e%252e/secret', 'x')).toThrow(
+        AssetPathTraversalError,
+      );
+    });
+
+    it('rejects a single-encoded traversal path at upload (§7.6)', () => {
+      const assets = publishedAssets();
+      // '%2e%2e/secret' decodes to '../secret' and is already rejected today.
+      expect(() => assets.uploadAsset('u1', '%2e%2e/secret', 'x')).toThrow(
+        AssetPathTraversalError,
+      );
+    });
+
+    it('round-trips a normal asset path: upload then serve returns it', () => {
+      const assets = publishedAssets();
+      assets.uploadAsset('u1', 'a.png', 'PNGDATA');
+      const served = assets.serveAsset('about', 'a.png');
+      expect(served.content).toBe('PNGDATA');
+      expect(served.path).toBe('a.png');
+    });
+
+    it('never stores a path that cannot be served (no stored-but-unservable state)', () => {
+      const assets = publishedAssets();
+      // Every candidate must either be rejected at upload OR, if accepted, be
+      // servable via its stored canonical path. The double-encoded traversal is
+      // currently stored (path '%2e%2e/secret') but serveAsset rejects that
+      // stored path — the stored-but-unservable state GAP-10 forbids.
+      const candidates = ['a.png', 'img/logo.png', '%2e%2e/secret', '%252e%252e/secret'];
+      for (const candidate of candidates) {
+        let stored: Asset | undefined;
+        try {
+          stored = assets.uploadAsset('u1', candidate, 'DATA');
+        } catch {
+          // Rejected at upload — acceptable, nothing stored.
+          continue;
+        }
+        // Accepted: the stored path must be servable (round-trip).
+        const served = assets.serveAsset('about', stored.path);
+        expect(served.content).toBe('DATA');
+      }
     });
   });
 });

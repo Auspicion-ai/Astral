@@ -13,13 +13,15 @@ fix shape (owned by the tool's own repo).
 
 ## OPEN
 
-| GAP | Symptom | Reproduction | Root cause | Proposed fix shape |
-| --- | --- | --- | --- | --- |
-| **GAP-8 — §5.8: custom-domain grammar unpinned** | The spec says custom domains "map via DNS (A/CNAME)" but never defines what a valid domain is (single-label? trailing dot? IDN/punycode? ports? `_`-labels? control chars?). The implementation enforces an ad hoc grammar (H2 fix) with no spec authority. | Read `docs/specs/astral-mvp-design.md` §5.8. | Domain grammar not pinned in the spec. | Pin a domain grammar in §5.8 (or reference a standard) so `setCustomDomain` validation is spec-driven. Current implementation (H2 fix) enforces dot-separated ASCII hostname labels (rejects control chars, whitespace, `/`, `:`, `..`, single-label, `_`-labels, IDN). |
-| **GAP-9 — §7.14: undeterminable `certExpiresAt` behavior unpinned** | The spec lists "no cert issued, cert expired, domain not configured" as the unavailable conditions but is silent on a present-but-unparseable/malformed expiry. The implementation (H1 fix) treats an unparseable expiry as unavailable. | `configureTls('lets-encrypt', 'not-a-date')` → `getPublicStatus()` reports unavailable. | Spec does not pin that an undeterminable expiry ⇒ unavailable. | Pin in §7.14 that a present-but-undeterminable `certExpiresAt` ⇒ the TLS status is unavailable (read-only). Current implementation (H1 fix) reports `available: false` with reason `"invalid cert expiry"`. |
-| **GAP-10 — §5.6/§7.6: double-encoded asset path stored but unservable** | `astral_upload_asset` with `asset_path: '%252e%252e/secret'` decodes once to `%2e%2e/secret` (not `..`), so it passes `assertSafeAssetPath` and is stored. When served, `serveAsset` decodes again to `../secret` and rejects it. Not a security hole (serving blocks it), but an upload succeeds for a path that can never be served. | Upload `asset_path: '%252e%252e/secret'` → stored; `GET /<slug>/%252e%252e/secret` → 404/400. | Asset path is decoded once at upload and again at serve; a double-encoded traversal survives upload but is rejected on serve. | Normalize the asset path to a single canonical form (decode exactly once, consistently) at both upload and serve, or reject double-encoded paths at upload. |
+_(none — all recorded GAPs are resolved.)_
 
 ## RESOLVED
+
+| GAP | Disposition |
+| --- | --- |
+| **GAP-10 — §5.6/§7.6: double-encoded asset path stored but unservable** | **RESOLVED (2026-09-01).** `src/domain/assets.ts` `normalizeAssetPath` now decodes repeatedly until stable (canonical form, capped at 20 passes), so a double-encoded traversal (`%252e%252e/...`) is rejected at upload and every stored path is servable. Regression-tested in `tests/unit-b-assets.test.ts` (GAP-10 block, 4 tests). |
+| **GAP-8 — §5.8: custom-domain grammar unpinned** | **RESOLVED (2026-09-01).** Added `astral-mvp-design.md` §5.8 "Domain grammar (GAP-8 resolved)": a custom domain is a non-empty string of dot-separated ASCII hostname labels (alphanumeric with internal hyphens only); rejects control chars, whitespace, `/`, `:`, `..`/leading/trailing dot, single-label, `_`-labels, and IDN. Matches the implementation (H2 fix in `public.ts`). |
+| **GAP-9 — §7.14: undeterminable `certExpiresAt` behavior unpinned** | **RESOLVED (2026-09-01).** Added `astral-mvp-design.md` §7.14 "(GAP-9 resolved)": a present-but-undeterminable `certExpiresAt` ⇒ the TLS status is unavailable (read-only); `getPublicStatus` reports `available: false` with reason `"invalid cert expiry"`, and `configureTls` rejects a non-string `certExpiresAt` with `InvalidTlsConfigError`. Matches the implementation (H1 fix in `public.ts`). |
 
 | GAP | Disposition |
 | --- | --- |

@@ -125,8 +125,8 @@ host findings (H1–H3)** and recorded **2 spec gaps (GAP-8, GAP-9)** in
 
 | GAP | Symptom | Status |
 | --- | --- | --- |
-| **GAP-8** — §5.8 custom-domain grammar unpinned | The spec says custom domains "map via DNS (A/CNAME)" but never defines a valid domain grammar; the implementation enforces an ad hoc grammar (H2 fix) with no spec authority. | **OPEN** (recorded in `docs/defects.md`). |
-| **GAP-9** — §7.14 undeterminable `certExpiresAt` behavior unpinned | The spec lists the unavailable conditions but is silent on a present-but-unparseable/malformed expiry; the implementation (H1 fix) treats it as unavailable. | **OPEN** (recorded in `docs/defects.md`). |
+| **GAP-8** — §5.8 custom-domain grammar unpinned | The spec says custom domains "map via DNS (A/CNAME)" but never defines a valid domain grammar; the implementation enforces an ad hoc grammar (H2 fix) with no spec authority. | **RESOLVED (2026-09-01).** §5.8 "Domain grammar" pin added; matches the implementation. |
+| **GAP-9** — §7.14 undeterminable `certExpiresAt` behavior unpinned | The spec lists the unavailable conditions but is silent on a present-but-unparseable/malformed expiry; the implementation (H1 fix) treats it as unavailable. | **RESOLVED (2026-09-01).** §7.14 "(GAP-9 resolved)" pin added; matches the implementation. |
 
 **Source added:** `src/domain/public.ts` (§5.8 `PublicStore` + `getPublicStatus`
 state machine, §5.9 MCP/GUI-only tool lists, §7.14 unavailable fail-state);
@@ -147,14 +147,14 @@ the route-spelling gap the blind-greens artifact flagged.
   Astral-internal spec gaps for the owning spec to resolve, not sibling-tool
   defects.
 - **GAP-8 and GAP-9** (recorded 2026-09-01 in `docs/defects.md`) — the two spec
-  gaps from Unit C's adversarial pass are **OPEN** (GAP-8: §5.8 custom-domain
-  grammar unpinned; GAP-9: §7.14 undeterminable `certExpiresAt` behavior
-  unpinned). They are Astral-internal spec gaps for the owning spec to resolve,
-  not sibling-tool defects.
+  gaps from Unit C's adversarial pass are now **RESOLVED** (GAP-8 via the §5.8
+  domain-grammar pin; GAP-9 via the §7.14 undeterminable-`certExpiresAt` pin).
+  They were Astral-internal spec gaps for the owning spec to resolve, not
+  sibling-tool defects.
 - **GAP-10** (recorded 2026-09-01 in `docs/defects.md`) — the package gap from
-  Unit D's adversarial pass is **OPEN** (double-encoded asset path stored but
-  unservable). It is an Astral-internal requirement gap, not a sibling-tool
-  defect.
+  Unit D's adversarial pass is now **RESOLVED** (canonical asset-path
+  normalization in `assets.ts`). It was an Astral-internal requirement gap, not
+  a sibling-tool defect.
 - **`docs/pending.md`** — the **MCP surface (D4)** was the only OPEN item and is
   now **RESOLVED** (Unit D finalized the surface). Push-to-DELETED semantics and
   the push authorization mechanism were **RESOLVED in Unit A** (see the
@@ -174,9 +174,8 @@ battery 18 + Unit C battery 17).
 No further implementation units remain. A fresh agent should read
 `docs/HANDOVER.md` (this file) and `docs/next-steps.md` (the work queue, now
 showing all units DONE). The active trackers (`docs/pending.md`,
-`docs/defects.md`, `docs/decisions.md`) reflect the final state. The only
-remaining OPEN items are the three Astral-internal spec/package gaps (GAP-8,
-GAP-9, GAP-10) recorded in `docs/defects.md`.
+`docs/defects.md`, `docs/decisions.md`) reflect the final state. **All recorded
+GAPs (GAP-1–10) are RESOLVED**; there are no remaining OPEN items.
 
 ## 5. Process notes
 

@@ -172,12 +172,26 @@ describe('Unit A — HTTP server layer (§5.3/§5.4)', () => {
     }
   });
 
-  it('serves a PUBLISHED unit at GET /<slug> (§5.4)', async () => {
+  it('serves a PUBLISHED unit at GET /<slug> as rendered HTML (SSR, §5.4)', async () => {
     const store = makeStore();
     store.push(makePush({ unitId: 'u1', slug: 'about', state: 'PUBLISHED', contentHash: 'h1', revision: 1 }));
     const server = await startServer(store);
     try {
       const res = await request(server, { path: '/about' });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatch(/^<!DOCTYPE html>/);
+      expect(res.body).toContain('<title>');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('serves a PUBLISHED unit at GET /<slug>.json as JSON (§5.4)', async () => {
+    const store = makeStore();
+    store.push(makePush({ unitId: 'u1', slug: 'about', state: 'PUBLISHED', contentHash: 'h1', revision: 1 }));
+    const server = await startServer(store);
+    try {
+      const res = await request(server, { path: '/about.json' });
       expect(res.status).toBe(200);
       expect(JSON.parse(res.body).unitId).toBe('u1');
     } finally {

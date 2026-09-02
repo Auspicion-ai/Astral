@@ -90,7 +90,7 @@ describe('H1 — serving path applies sanitizer + SSRF scan (§7.4/§7.5)', () =
     );
     const server = await startServer(store);
     try {
-      const res = await request(server, { path: '/about' });
+      const res = await request(server, { path: '/about.json' });
       expect(res.status).toBe(200);
       const unit = JSON.parse(res.body);
       expect(unit.graph.nodes[0].content).not.toContain('<script');
@@ -336,7 +336,7 @@ describe('H10 — trailing-slash unit URL (§5.4.1)', () => {
     try {
       const res = await request(server, { path: '/about/' });
       expect(res.status).toBe(200);
-      expect(JSON.parse(res.body).unitId).toBe('u1');
+      expect(res.body).toMatch(/^<!DOCTYPE html>/);
     } finally {
       server.close();
     }
