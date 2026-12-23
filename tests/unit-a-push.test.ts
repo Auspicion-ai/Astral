@@ -98,7 +98,8 @@ describe('Unit A — push ingestion (§5.2)', () => {
       expect(updated.outcome).toBe('updated');
       expect(updated.unit.state).toBe('DRAFT'); // pushed state ignored on update
       expect(updated.unit.revision).toBe(2);
-      expect(updated.unit.contentHash).toBe('h2');
+      expect(updated.unit.contentHash).not.toBe('h1');
+      expect(updated.unit.contentHash).toMatch(/^[0-9a-f]{64}$/);
     });
 
     it('updates on different content hash + higher revision, keeping a PUBLISHED unit PUBLISHED', () => {

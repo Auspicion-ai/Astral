@@ -1,6 +1,20 @@
 # Astral — Project Handover / Update
 
-**Date:** 2026-09-01
+> **AMENDED 2026-12-23 — read this first:** the Astral–Firmament stack rulings
+> `D-AST-01…10` and the approved Provident-Node foundation extensions revised
+> `docs/specs/astral.md` and `docs/specs/astral-mvp-design.md`. The implementation
+> recorded below (Units A–D) reflects the earlier feature-minimal contract and
+> is now **behind the revised contract**; its actual baseline is **315 tests**
+> (the older "298" count is stale). The proposal-review/spec gates for the
+> revised scope have **passed with reshapes** (see
+> `docs/specs/astral-firmament-revision-review.md` and
+> `docs/specs/astral-revision-unit-contracts.md`), and Units E–K are being
+> executed per-unit under the Astral gates. See
+> `docs/handoff/2026-12-23-astral-firmament/README.md` for the handoff, copied
+> reference contracts/census, and foundation gaps GAP-11…20 in
+> `docs/defects.md`/`docs/HANDOFF.md`.
+
+**Date:** 2026-09-01 (amended 2026-12-23)
 **For:** a fresh project agent opening this repo (the Astral implementation project).
 
 This document records the current state of the Astral project, the changes made
@@ -180,7 +194,7 @@ GAPs (GAP-1–10) are RESOLVED**; there are no remaining OPEN items.
 ## 5. Process notes
 
 - Follow `AGENTS.md` (the gate topology, TDD, the archival loop).
-- The top-level architecture repo is `../Auspicion Suite/` — read it for the
+- The top-level architecture repo is `../Suite-Design/` (historically referenced as `../Auspicion Suite/`) — read it for the
   shared constraints and decisions; never edit it or a sibling tool's source.
 - The four design constraints (D1–D4) and Astral's key decisions
   (ASTRAL-MVP-DEPLOYMENT, GRAPH-PUSH-FORMAT, D4-CARVEOUT-SCOPE,

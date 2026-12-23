@@ -1,0 +1,1047 @@
+{
+  "schemaVersion": 1,
+  "description": "Canonical frozen contracts: cookies, cookie attributes, core record field sets, provider-port ownership, ProfileLayout roots, fault point IDs, and retired-token hygiene. L2 docs must reference or exactly match these; generated markdown lives in strata/canonical/generated/.",
+  "cookies": [
+    {
+      "name": "provident_operator_admin",
+      "origin": "operator",
+      "attributes": {
+        "HttpOnly": true,
+        "SameSite": "Strict",
+        "Secure": "under TLS",
+        "Path": "/",
+        "Domain": null
+      }
+    },
+    {
+      "name": "provident_app_session",
+      "origin": "app",
+      "attributes": {
+        "HttpOnly": true,
+        "SameSite": "Lax",
+        "Secure": "under TLS",
+        "Path": "/",
+        "Domain": null
+      }
+    },
+    {
+      "name": "provident_bootstrap",
+      "origin": "app",
+      "attributes": {
+        "HttpOnly": true,
+        "SameSite": "Lax",
+        "Secure": "under TLS",
+        "Path": "/",
+        "Domain": null,
+        "MaxAge": "floor(auth.bootstrapTokenTtlMs/1000)"
+      }
+    },
+    {
+      "name": "provident_auth_state",
+      "origin": "app",
+      "attributes": {
+        "HttpOnly": true,
+        "SameSite": "Lax",
+        "Secure": "under TLS",
+        "Path": "/auth",
+        "Domain": null,
+        "MaxAge": "floor(auth.preAuthStateTtlMs/1000)"
+      }
+    },
+    {
+      "name": "provident_guest_session",
+      "origin": "public",
+      "attributes": {
+        "HttpOnly": true,
+        "SameSite": "Lax",
+        "Secure": "under TLS",
+        "Path": "/",
+        "Domain": null,
+        "MaxAge": "floor(guest.sessionTtlMs/1000)"
+      }
+    }
+  ],
+  "faultPoints": [
+    "admin.before-panel-register",
+    "admin.before-panel-render",
+    "admin.before-route-dispatch",
+    "admin.before-route-register",
+    "auth.before-bootstrap-cleanup",
+    "auth.before-bootstrap-ticket-consume",
+    "auth.before-bootstrap-token-consume",
+    "auth.before-bootstrap-token-issue",
+    "auth.before-guest-session-issue",
+    "auth.before-guest-session-revoke",
+    "auth.before-guest-session-rotate",
+    "auth.before-join-attempt-commit",
+    "auth.before-reservation-outcome",
+    "bridge.after-connect",
+    "bridge.after-disconnect",
+    "bridge.after-state-transition",
+    "bridge.before-connect",
+    "bridge.before-disconnect",
+    "bridge.before-state-transition",
+    "bundle.after-artifact-write",
+    "bundle.after-verify-before-commit",
+    "bundle.before-artifact-write",
+    "bundle.before-verify",
+    "channel.after-handshake-before-attach",
+    "channel.after-lease-record",
+    "channel.after-page-turn-started",
+    "channel.before-handshake",
+    "channel.before-membership-op",
+    "channel.before-page-turn-dispatch",
+    "channel.before-tab-ack",
+    "content.after-asset-commit",
+    "content.before-asset-commit",
+    "content.before-quarantine-rename",
+    "dialogue.before-committed",
+    "dialogue.before-fsync",
+    "dialogue.before-rename",
+    "dialogue.before-serve",
+    "host.before-ready",
+    "host.before-shutdown-hook:auth",
+    "host.before-shutdown-hook:bridge",
+    "host.before-shutdown-hook:drain",
+    "host.before-shutdown-hook:journal",
+    "host.before-shutdown-hook:lock",
+    "host.before-shutdown-hook:services",
+    "host.before-shutdown-hook:store",
+    "host.before-shutdown-hook:tls",
+    "host.before-shutdown-hook:transport",
+    "hosting.before-response",
+    "journal.after-candidate-write",
+    "journal.after-floor-commit-before-gc",
+    "journal.after-fsync-before-ack",
+    "journal.before-candidate-write",
+    "journal.before-commit-record",
+    "journal.before-floor-commit",
+    "journal.during-gc",
+    "journal.mid-segment-rotation",
+    "module.after-artifact-write",
+    "module.after-commit-pointer",
+    "module.after-frame-emit",
+    "module.after-gc",
+    "module.after-intent-write",
+    "module.before-artifact-write",
+    "module.before-commit-pointer",
+    "module.before-frame-emit",
+    "module.before-gc",
+    "module.before-intent-write",
+    "module.during-artifact-write",
+    "module.during-commit-pointer",
+    "module.during-frame-emit",
+    "module.during-gc",
+    "module.during-intent-write",
+    "profile.after-checkpoint-rename-before-wal-gc",
+    "profile.after-wal-fsync-before-apply",
+    "profile.before-checkpoint-rename",
+    "profile.before-quarantine-rename",
+    "profile.before-wal-fsync",
+    "public.after-projection-render",
+    "public.before-asset-serve",
+    "public.before-projection-render",
+    "service.before-spawn",
+    "storage.after-commit-mark",
+    "storage.after-dir-fsync",
+    "storage.after-open",
+    "storage.after-parent-symlink-swap",
+    "storage.after-rename",
+    "storage.after-reparent-check",
+    "storage.after-temp-close",
+    "storage.after-temp-create",
+    "storage.after-temp-fsync",
+    "storage.after-temp-write",
+    "storage.before-commit-mark",
+    "storage.before-dir-fsync",
+    "storage.before-parent-symlink-swap",
+    "storage.before-rename",
+    "storage.before-reparent-check",
+    "storage.before-temp-close",
+    "storage.before-temp-create",
+    "storage.before-temp-fsync",
+    "storage.before-temp-write",
+    "tls.after-acme-order",
+    "tls.before-acme-order",
+    "tls.before-cert-activate",
+    "tls.before-sni-swap"
+  ],
+  "providerPorts": {
+    "StorePort": {
+      "implementer": "profile-store",
+      "consumers": [
+        "module-channel",
+        "realm-store-records",
+        "mcp-surface"
+      ]
+    },
+    "AuthPort": {
+      "implementer": "security-auth",
+      "consumers": [
+        "browser-shell-ui",
+        "mcp-surface",
+        "realm-channel",
+        "module-system",
+        "module-channel",
+        "event-journal",
+        "module-dialogues",
+        "module-services"
+      ]
+    },
+    "AuthDeliveryPort": {
+      "implementer": "security-auth",
+      "consumers": [
+        "realm-channel",
+        "browser-shell-ui",
+        "module-system",
+        "module-dialogues"
+      ]
+    },
+    "SecurityAuthPort": {
+      "implementer": "security-auth",
+      "consumers": [
+        "event-journal",
+        "realm-channel",
+        "mcp-surface",
+        "module-dialogues",
+        "module-services",
+        "host-runtime",
+        "module-system",
+        "module-channel",
+        "browser-shell-ui"
+      ]
+    },
+    "JournalPort": {
+      "implementer": "event-journal",
+      "consumers": [
+        "realm-channel",
+        "mcp-surface",
+        "module-channel"
+      ]
+    },
+    "ChannelPort": {
+      "implementer": "realm-channel",
+      "consumers": [
+        "event-journal",
+        "module-channel",
+        "mcp-surface",
+        "browser-shell-ui",
+        "realm-store-records"
+      ]
+    },
+    "ModulePort": {
+      "implementer": "module-system",
+      "consumers": [
+        "realm-channel",
+        "module-channel",
+        "mcp-surface",
+        "module-services",
+        "module-dialogues"
+      ]
+    },
+    "StoragePort": {
+      "implementer": "module-storage",
+      "consumers": [
+        "module-channel",
+        "module-system"
+      ]
+    },
+    "DialoguesPort": {
+      "implementer": "module-dialogues",
+      "consumers": [
+        "module-channel",
+        "realm-channel",
+        "host-runtime"
+      ]
+    },
+    "BrowserDialogueAdapterPort": {
+      "implementer": "browser-shell-ui",
+      "consumers": [
+        "realm-runtime"
+      ]
+    },
+    "ServicePort": {
+      "implementer": "module-services",
+      "consumers": [
+        "module-system",
+        "browser-shell-ui"
+      ]
+    },
+    "McpPort": {
+      "implementer": "mcp-surface",
+      "consumers": [
+        "host-runtime",
+        "oracle-harness"
+      ]
+    },
+    "RealmPersistencePort": {
+      "implementer": "realm-store-records",
+      "consumers": [
+        "realm-channel",
+        "realm-runtime"
+      ]
+    },
+    "RealmPersistenceHostAdapter": {
+      "implementer": "profile-store",
+      "consumers": [
+        "realm-store-records"
+      ]
+    },
+    "ReconstructionPort": {
+      "implementer": "profile-store",
+      "consumers": [
+        "host-runtime",
+        "event-journal",
+        "module-system",
+        "content-store"
+      ]
+    },
+    "FileAccessEventPort": {
+      "implementer": "profile-store",
+      "consumers": [
+        "security-auth",
+        "operator-settings",
+        "vault",
+        "audit",
+        "module-storage",
+        "module-dialogues",
+        "file-adapter",
+        "realm-persistence",
+        "host-subsystem",
+        "content-store"
+      ]
+    },
+    "ControlPolicyPersistencePort": {
+      "implementer": "profile-store",
+      "consumers": [
+        "module-dialogues",
+        "module-services",
+        "security-auth"
+      ]
+    },
+    "ShellAdapterPort": {
+      "implementer": "browser-shell-ui",
+      "consumers": [
+        "realm-runtime"
+      ]
+    },
+    "BaselineConsumerPort": {
+      "implementer": "oracle-harness",
+      "consumers": [
+        "packaging"
+      ]
+    },
+    "ModuleArtifactPersistencePort": {
+      "implementer": "profile-store",
+      "consumers": [
+        "module-system"
+      ]
+    },
+    "ModuleStateProviderPort": {
+      "implementer": "profile-store",
+      "consumers": [
+        "security-auth"
+      ]
+    },
+    "BootstrapAuthorityPort": {
+      "implementer": "security-auth",
+      "consumers": [
+        "realm-channel",
+        "host-runtime"
+      ]
+    },
+    "BootstrapStatePersistencePort": {
+      "implementer": "profile-store",
+      "consumers": [
+        "security-auth"
+      ]
+    },
+    "RealmRuntimeDeliveryPort": {
+      "implementer": "realm-runtime",
+      "consumers": [
+        "module-channel"
+      ]
+    },
+    "PublicContentProviderPort": {
+      "implementer": "module-system",
+      "consumers": [
+        "host-runtime"
+      ]
+    },
+    "ContentAssetStorePort": {
+      "implementer": "content-store",
+      "consumers": [
+        "host-runtime",
+        "module-system"
+      ]
+    },
+    "BridgePort": {
+      "implementer": "host-runtime",
+      "consumers": [
+        "mcp-surface"
+      ]
+    },
+    "AdminRoutePanelPort": {
+      "implementer": "security-auth",
+      "consumers": [
+        "module-system",
+        "browser-shell-ui",
+        "host-runtime"
+      ]
+    },
+    "BundleTrustPort": {
+      "implementer": "security-auth",
+      "consumers": [
+        "module-system"
+      ]
+    }
+  },
+  "recordSchemas": {
+    "FileAccessEvent": {
+      "required": [
+        "schemaVersion",
+        "eventId",
+        "phase",
+        "outcome",
+        "origin",
+        "ownerAuthorityId",
+        "source",
+        "operation",
+        "root"
+      ],
+      "optional": [
+        "sequence",
+        "turnId",
+        "mutationId",
+        "moduleName",
+        "callerClass",
+        "contextProvenance",
+        "contextProvenanceDetail",
+        "tabGeneration",
+        "leaseGeneration",
+        "activationId",
+        "activationGeneration",
+        "moduleCapId",
+        "verifiedModuleHandle",
+        "ownerGeneration",
+        "routeStoreAuthority",
+        "principal",
+        "authority",
+        "requestId",
+        "adminAuthorityRef",
+        "relativePath",
+        "resourceRef",
+        "grantId",
+        "transferId",
+        "contentDigest",
+        "contentBytes",
+        "prevDigest",
+        "tempRef",
+        "refusalReason",
+        "at"
+      ]
+    },
+    "HostSubsystemContext": {
+      "required": [
+        "schemaVersion",
+        "origin",
+        "contextProvenance",
+        "callerClass"
+      ],
+      "optional": [
+        "principal",
+        "authority",
+        "requestId",
+        "idempotencyKey",
+        "abort",
+        "ownerGeneration",
+        "leaseGeneration",
+        "routeStoreAuthority",
+        "contextProvenanceDetail",
+        "allowedRoots",
+        "allowedScopes",
+        "tabGeneration"
+      ]
+    },
+    "AuthPreAuthState": {
+      "required": [
+        "schemaVersion",
+        "stateId",
+        "publicStateHash",
+        "cookieSecretHash",
+        "verifierHash",
+        "codeChallenge",
+        "codeChallengeHash",
+        "browserSessionRef",
+        "browserSessionKey",
+        "returnPath",
+        "targetOrigin",
+        "createdAt",
+        "expiresAt",
+        "state",
+        "version"
+      ],
+      "optional": [
+        "consumedAt",
+        "revokedAt"
+      ]
+    },
+    "AuthHandoffCode": {
+      "required": [
+        "schemaVersion",
+        "codeId",
+        "codeHash",
+        "principal",
+        "browserSessionRef",
+        "stateId",
+        "publicStateHash",
+        "codeChallengeHash",
+        "targetOrigin",
+        "returnPath",
+        "expiry",
+        "issuedAt",
+        "singleUse",
+        "state",
+        "version"
+      ],
+      "optional": [
+        "consumedAt",
+        "revokedAt"
+      ]
+    },
+    "BootstrapJoinTicketRecord": {
+      "required": [
+        "schemaVersion",
+        "ticketId",
+        "ticketTokenHash",
+        "reservationId",
+        "requestId",
+        "principal",
+        "sessionId",
+        "browserSessionKey",
+        "target",
+        "template",
+        "issuedAt",
+        "expiresAt",
+        "state",
+        "version",
+        "allowedTabId"
+      ],
+      "optional": [
+        "consumedAt",
+        "revokedAt"
+      ]
+    },
+    "ReservationRecord": {
+      "required": [
+        "schemaVersion",
+        "reservationId",
+        "requestId",
+        "principal",
+        "sessionId",
+        "browserSessionKey",
+        "target",
+        "template",
+        "state",
+        "createdAt",
+        "updatedAt",
+        "expiresAt",
+        "version",
+        "allowedTabId"
+      ],
+      "optional": [
+        "ticketId",
+        "tokenId",
+        "refusal",
+        "revokedAt"
+      ]
+    },
+    "BootstrapSessionToken": {
+      "required": [
+        "schemaVersion",
+        "tokenId",
+        "tokenHash",
+        "principal",
+        "sessionId",
+        "reservationId",
+        "requestId",
+        "browserSessionKey",
+        "target",
+        "template",
+        "expiry",
+        "allowedTabId",
+        "issuedAt",
+        "singleUse",
+        "state",
+        "version"
+      ],
+      "optional": [
+        "consumedAt",
+        "revokedAt"
+      ]
+    },
+    "JoinAttempt": {
+      "required": [
+        "schemaVersion",
+        "attemptId",
+        "reservationId",
+        "requestId",
+        "tokenId",
+        "browserSessionKey",
+        "phase",
+        "deadlineAt",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "optional": [
+        "tabId",
+        "refusal"
+      ]
+    },
+    "ReservationOutcome": {
+      "required": [
+        "schemaVersion",
+        "reservationId",
+        "requestId",
+        "browserSessionKey",
+        "state",
+        "membershipState",
+        "expiresAt",
+        "updatedAt",
+        "version"
+      ],
+      "optional": [
+        "tabId",
+        "tabGeneration",
+        "attachmentGeneration",
+        "capRefs",
+        "refusal"
+      ]
+    },
+    "ResumeTicket": {
+      "required": [
+        "schemaVersion",
+        "ticketId",
+        "ticketTokenHash",
+        "principal",
+        "sessionId",
+        "browserSessionKey",
+        "tabId",
+        "tabGeneration",
+        "issuedAt",
+        "expiresAt",
+        "singleUse",
+        "state",
+        "version"
+      ],
+      "optional": [
+        "attachmentGeneration",
+        "consumedAt",
+        "revokedAt"
+      ]
+    },
+    "GuestSession": {
+      "required": [
+        "schemaVersion",
+        "guestSessionId",
+        "authorityClass",
+        "tokenHash",
+        "publicHost",
+        "createdAt",
+        "expiresAt",
+        "lastSeenAt",
+        "state",
+        "version"
+      ],
+      "optional": [
+        "rotatedFromTokenHash",
+        "rotatedAt",
+        "revokedAt",
+        "ipHash",
+        "requestId"
+      ]
+    },
+    "HostedUnitMetadata": {
+      "required": [
+        "schemaVersion",
+        "unitId",
+        "slug",
+        "title",
+        "state",
+        "revision",
+        "contentHash",
+        "sourceTool",
+        "updatedAt",
+        "version"
+      ],
+      "optional": [
+        "presentationRef",
+        "publishedAt",
+        "deletedAt",
+        "publicHost",
+        "sourceModule"
+      ]
+    },
+    "ContentAssetMetadata": {
+      "required": [
+        "schemaVersion",
+        "assetId",
+        "unitId",
+        "unitSlug",
+        "assetPath",
+        "contentType",
+        "sizeBytes",
+        "contentDigest",
+        "state",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "optional": [
+        "visibility",
+        "cacheControl",
+        "sourceModule",
+        "ownerAuthorityId",
+        "unitRevision",
+        "requestId",
+        "quarantineRef"
+      ]
+    },
+    "PublicPresentationConfig": {
+      "required": [
+        "schemaVersion",
+        "unitId",
+        "mode",
+        "version",
+        "updatedAt"
+      ],
+      "optional": [
+        "themeTokens",
+        "layoutRef",
+        "allowedNodeKinds",
+        "sanitizerGrammarVersion",
+        "updatedBy"
+      ]
+    },
+    "SignedBundleManifest": {
+      "required": [
+        "schemaVersion",
+        "bundleId",
+        "appNamespace",
+        "version",
+        "publisherKeyId",
+        "signatureAlgorithm",
+        "signature",
+        "manifestDigest",
+        "artifactDigests",
+        "ownedModules"
+      ],
+      "optional": [
+        "issuedAt",
+        "description",
+        "assemblyDigest",
+        "minHostVersion",
+        "bundleFileCount"
+      ]
+    },
+    "BundleTrustRecord": {
+      "required": [
+        "schemaVersion",
+        "publisherKeyId",
+        "algorithm",
+        "publicKey",
+        "publicKeyFormat",
+        "state",
+        "addedAt",
+        "addedBy",
+        "version"
+      ],
+      "optional": [
+        "label",
+        "appNamespaces",
+        "notBefore",
+        "notAfter",
+        "revokedAt",
+        "revokedBy",
+        "reason"
+      ]
+    },
+    "BundleInstallRecord": {
+      "required": [
+        "schemaVersion",
+        "bundleId",
+        "appNamespace",
+        "manifestDigest",
+        "artifactDigests",
+        "publisherKeyId",
+        "assemblyDigest",
+        "verifiedAt",
+        "state",
+        "version"
+      ],
+      "optional": [
+        "installedAt",
+        "disabledAt",
+        "revokedAt",
+        "refusal",
+        "commitRef"
+      ]
+    },
+    "BridgeTarget": {
+      "required": [
+        "targetId",
+        "kind"
+      ],
+      "optional": [
+        "label"
+      ]
+    },
+    "BridgeStatus": {
+      "required": [
+        "bridgeId",
+        "state",
+        "target",
+        "encryptedSession"
+      ],
+      "optional": [
+        "staticAddress"
+      ]
+    },
+    "BridgeConfigRecord": {
+      "required": [
+        "schemaVersion",
+        "bridgeId",
+        "target",
+        "remoteEndpoint",
+        "clientCertSecretRef",
+        "enabled",
+        "version"
+      ],
+      "optional": [
+        "caCertificateSecretRef",
+        "label",
+        "updatedAt",
+        "updatedBy",
+        "encryptedSessionDisabled"
+      ]
+    },
+    "ToolExposureMetadata": {
+      "required": [
+        "schemaVersion",
+        "toolName",
+        "mcpExposed",
+        "guiOnly",
+        "adminOnly"
+      ],
+      "optional": [
+        "moduleName",
+        "group",
+        "scope",
+        "description",
+        "inputSchemaRef",
+        "invocationSource"
+      ]
+    },
+    "AdminRouteRegistration": {
+      "required": [
+        "schemaVersion",
+        "routeId",
+        "moduleName",
+        "path",
+        "methods",
+        "surface",
+        "reauthRequired",
+        "version"
+      ],
+      "optional": [
+        "panelId",
+        "label",
+        "requiredRoles",
+        "requiredScopes",
+        "auditCategory",
+        "description",
+        "enabled"
+      ]
+    },
+    "AdminPanelRegistration": {
+      "required": [
+        "schemaVersion",
+        "panelId",
+        "routeId",
+        "moduleName",
+        "title",
+        "surface",
+        "reauthRequired",
+        "version"
+      ],
+      "optional": [
+        "order",
+        "description",
+        "requiredRoles",
+        "requiredScopes",
+        "entryRef",
+        "refreshMs"
+      ]
+    }
+  },
+  "profileLayout": {
+    "profileRoot": "profile root; userDataRoot is canonical alias",
+    "entries": [
+      "provident-profile.json",
+      "provident-profile.lock",
+      "provident-profile.lock.steal",
+      "provident-profile.lock.corrupt.<timestamp>",
+      "provident-security.json",
+      "provident-limits.json",
+      "provident-dialogues.json",
+      "provident-services.json",
+      "provident-service-supervisor.json",
+      "provident-module-state.json",
+      "auth/",
+      "operator/",
+      "journal/",
+      "store/",
+      "store/wal/",
+      "store/checkpoints/",
+      "store/file-access/",
+      "store/quarantine/",
+      "realm/tabs/",
+      "realm/view/",
+      "realm/tiles/",
+      "realm/code/",
+      "module-artifacts/",
+      "modules/<module>/<name>/",
+      ".tmp/dialogues/<activationId>/<grantId>/",
+      "bootstrap/",
+      "bootstrap/tickets/",
+      "bootstrap/reservations/",
+      "bootstrap/tokens/",
+      "bootstrap/join-attempts/",
+      "bootstrap/outcomes/",
+      "bootstrap/auth-pre-auth/",
+      "bootstrap/auth-handoff/",
+      "bootstrap/resume-tickets/",
+      "bootstrap/expiry-index/",
+      "bootstrap/quarantine/",
+      "content/",
+      "content/units/",
+      "content/assets/",
+      "content/presentation/",
+      "content/quarantine/",
+      "module-artifacts/bundles/",
+      "module-artifacts/bundles/<appNamespace>/<bundleId>/",
+      "module-artifacts/quarantine/",
+      "provident-tls.json",
+      "provident-bundle-trust.json",
+      "tls/",
+      "tls/domains/",
+      "tls/acme/",
+      "tls/quarantine/"
+    ]
+  },
+  "retiredTokens": [
+    "provident_bootstrap_session",
+    "AuthPreAuthPersistencePort",
+    "DeliveryRepaintPort",
+    "consumeAuthHandoffAndPreAuthState",
+    "stateVerifierHash",
+    "candidate-abandoned",
+    "idempotency-evoked",
+    "dialogue.listingMaxEntries",
+    "pluginAssets",
+    "open({mode?})"
+  ],
+  "canonicalReplacementMap": {
+    "provident_bootstrap_session": "provident_bootstrap",
+    "AuthPreAuthPersistencePort": "BootstrapStatePersistencePort",
+    "DeliveryRepaintPort": "RealmRuntimeDeliveryPort",
+    "consumeAuthHandoffAndPreAuthState": "commitAuthHandoffConsume",
+    "stateVerifierHash": "codeChallengeHash/cookieSecretHash binding",
+    "candidate-abandoned": "journal-resync-required",
+    "idempotency-evoked": "idempotency-evicted",
+    "dialogue.listingMaxEntries": "dialogue.maxListingEntries",
+    "pluginAssets": "removed from BrowserAssetManifest",
+    "open({mode?})": "module open() takes no mode"
+  },
+  "docsNonRefusalTokens": [
+    "app-origin",
+    "app-realm-origin",
+    "app-surface",
+    "auth-changed",
+    "authenticated-viewer",
+    "authority-binding",
+    "boot-reconstruction",
+    "browser-session",
+    "browser-shell-ui",
+    "bundle-trust",
+    "content-language",
+    "content-store",
+    "content-type",
+    "data-escape",
+    "data-node-id",
+    "data-provident-shell-surface",
+    "data-provident-trust-wrapper",
+    "data-surface",
+    "data-tile-layout",
+    "event-journal",
+    "file-access",
+    "file-adapter",
+    "file-picker",
+    "follower-forwarding",
+    "foundation-modules",
+    "foundation-set",
+    "guest-read-only",
+    "guest-session",
+    "handler-aborted",
+    "host-runtime",
+    "host-subsystem",
+    "local-web-app",
+    "mcp-listener",
+    "mcp-surface",
+    "menu-item",
+    "module-channel",
+    "module-dialogue",
+    "module-dialogues",
+    "module-family",
+    "module-services",
+    "module-storage",
+    "module-system",
+    "non-guest",
+    "oracle-harness",
+    "packaging",
+    "path-jail",
+    "profile-paths",
+    "profile-store",
+    "provident-app",
+    "public-host",
+    "public-projection",
+    "public-surface",
+    "re-activate-module",
+    "re-derive-from-storeroom",
+    "realm-channel",
+    "realm-runtime",
+    "realm-store-records",
+    "runtime-store",
+    "security-auth",
+    "service-checks",
+    "service-config",
+    "service-config-malformed",
+    "service-door",
+    "service-lifecycle",
+    "service-panel",
+    "shared-contracts",
+    "shutdown-begin",
+    "shutdown-complete",
+    "stage-only",
+    "store-authority",
+    "store-changed",
+    "test-seams"
+  ],
+  "duplicateLongLineBudget": 270,
+  "docsNonLimitTokens": [
+    "fileAccess.limit",
+    "pending.resolve",
+    "storage.refusal"
+  ]
+}

@@ -1,14 +1,17 @@
 /**
- * Astral — Unit A core webhost store.
+ * Astral — Unit A/E core webhost store.
  *
- * In-memory hosted-unit store implementing the push ingestion (§5.2), the
- * management surface (§5.3), and serving (§5.4) of
- * `docs/specs/astral-mvp-design.md`.
+ * In-memory hosted-unit store implementing the push ingestion (§5.2, AR-01),
+ * the management surface (§5.3), and serving (§5.4) of
+ * `docs/specs/astral-mvp-design.md` / `docs/specs/astral-revision-unit-contracts.md`.
  */
+import { hashGraph } from './hash';
 import {
+  AuthorizedCredential,
   DeletedUnitPushError,
   DuplicateSlugError,
   HostedUnit,
+  InsufficientPushScopeError,
   InvalidStateTransitionError,
   MalformedGraphError,
   MalformedPushError,
@@ -37,22 +40,71 @@ const VALID_TRANSITIONS: Record<string, boolean> = {
 /** The states a push may carry (§5.2). */
 const PUSHABLE_STATES = new Set(['PUBLISHED', 'DRAFT']);
 
+const PUSH_SCOPE = 'astral:push';
+const LEGACY_TOOL_ID = 'legacy';
+
+interface ResolvedCredential {
+  toolId: string;
+  scopes: string[];
+  expiresAt?: number;
+}
+
 export class HostedUnitStore {
-  private readonly authorizedTokens: Set<string>;
+  private readonly credentials = new Map<string, ResolvedCredential>();
+  private readonly verifyContentHash: boolean;
   private readonly units = new Map<string, HostedUnit>();
 
   constructor(options: StoreOptions = {}) {
-    this.authorizedTokens = new Set(options.authorizedTokens ?? []);
+    for (const token of options.authorizedTokens ?? []) {
+      if (typeof token === 'string' && token.length > 0) {
+        this.credentials.set(token, {
+          toolId: LEGACY_TOOL_ID,
+          scopes: [PUSH_SCOPE],
+        });
+      }
+    }
+    for (const cred of options.authorizedCredentials ?? []) {
+      this.addCredential(cred);
+    }
+    this.verifyContentHash = options.verifyContentHash !== false;
   }
 
-  /** §5.2 — ingest a Provident-graph push. */
+  private addCredential(cred: AuthorizedCredential): void {
+    if (!cred || typeof cred.token !== 'string' || cred.token.length === 0) return;
+    this.credentials.set(cred.token, {
+      toolId: cred.toolId,
+      scopes: Array.isArray(cred.scopes) ? [...cred.scopes] : [],
+      expiresAt: cred.expiresAt,
+    });
+  }
+
+  private authenticatePush(req: PushRequest): { toolId: string } {
+    const token = req.authToken;
+    if (typeof token !== 'string' || token.length === 0) {
+      throw new UnauthorizedPushError();
+    }
+    const cred = this.credentials.get(token);
+    if (!cred) {
+      throw new UnauthorizedPushError();
+    }
+    if (cred.expiresAt !== undefined && Date.now() > cred.expiresAt) {
+      throw new UnauthorizedPushError();
+    }
+    if (!cred.scopes.includes(PUSH_SCOPE)) {
+      throw new InsufficientPushScopeError();
+    }
+    if (cred.toolId !== LEGACY_TOOL_ID && req.sourceTool !== cred.toolId) {
+      throw new InsufficientPushScopeError();
+    }
+    return { toolId: cred.toolId };
+  }
+
+  /** §5.2 / AR-01 — ingest a Provident-graph push. */
   push(req: PushRequest): PushResult {
     if (req.schemaVersion !== SUPPORTED_SCHEMA_VERSION) {
       throw new UnsupportedSchemaVersionError();
     }
-    if (req.authToken === undefined || !this.authorizedTokens.has(req.authToken)) {
-      throw new UnauthorizedPushError();
-    }
+    this.authenticatePush(req);
     // §5.2 — the unit id is the idempotency key; it must be a non-empty string.
     if (typeof req.unitId !== 'string' || req.unitId.length === 0) {
       throw new MalformedPushError('Malformed push request: unitId must be a non-empty string');
@@ -70,10 +122,20 @@ export class HostedUnitStore {
     if (!Number.isInteger(req.revision) || req.revision < 0) {
       throw new MalformedPushError('Malformed push request: revision must be a non-negative integer');
     }
-    // H4 — a pusher-supplied title must be a string (a non-string title would
-    // otherwise be stored as-is).
+    // H4 — a pusher-supplied title must be a string.
     if (req.title !== undefined && typeof req.title !== 'string') {
       throw new MalformedPushError('Malformed push request: title must be a string');
+    }
+    // AR-03 — visibility must be public or authenticated.
+    if (
+      req.visibility !== undefined &&
+      req.visibility !== 'public' &&
+      req.visibility !== 'authenticated'
+    ) {
+      throw new MalformedPushError(
+        'Malformed push request: visibility must be public or authenticated',
+        'value-not-admitted',
+      );
     }
     // §7.12 — the graph must be an object with array nodes and edges.
     if (
@@ -86,47 +148,90 @@ export class HostedUnitStore {
       throw new MalformedGraphError();
     }
 
+    // AR-01 — derive or verify the canonical content hash.
+    const derivedHash = hashGraph(req.graph);
+    let contentHash: string;
+    if (req.contentHash === undefined) {
+      contentHash = derivedHash;
+    } else if (typeof req.contentHash !== 'string' || req.contentHash.length === 0) {
+      throw new MalformedPushError(
+        'Malformed push request: content hash must be a non-empty string',
+        'content-hash-mismatch',
+      );
+    } else if (this.verifyContentHash && req.contentHash !== derivedHash) {
+      throw new MalformedPushError(
+        'Malformed push request: content hash does not match the canonical graph serialization',
+        'content-hash-mismatch',
+      );
+    } else {
+      contentHash = req.contentHash;
+    }
+
     const existing = this.units.get(req.unitId);
 
     if (existing) {
       if (existing.state === 'DELETED') {
         throw new DeletedUnitPushError();
       }
-      // Idempotency: same content hash → no-op success, no state/timestamp change.
-      if (req.contentHash === existing.contentHash) {
-        // §5.2 — a higher pushed revision still advances the authoritative revision.
-        if (req.revision > existing.revision) {
-          existing.revision = req.revision;
+      const existingVisibility = existing.visibility ?? 'public';
+      const metadataSame =
+        (req.slug === undefined || req.slug === existing.slug) &&
+        (req.title === undefined || req.title === existing.title) &&
+        (req.visibility === undefined || req.visibility === existingVisibility);
+      const exactReplay =
+        req.revision === existing.revision && contentHash === existing.contentHash;
+
+      if (exactReplay) {
+        if (metadataSame) {
+          return { outcome: 'noop', unit: this.cloneUnit(existing) };
         }
-        return { outcome: 'noop', unit: this.cloneUnit(existing) };
+        // Exact triple with differing metadata at the same revision is stale.
+        throw new StalePushError();
       }
-      // Different content hash: stale revision (≤ stored) is rejected (§7.3).
+
       if (req.revision <= existing.revision) {
         throw new StalePushError();
       }
-      // Update: replace graph, bump revision; state unchanged.
-      existing.graph = req.graph;
-      existing.revision = req.revision;
-      existing.contentHash = req.contentHash;
-      existing.pushedAt = new Date().toISOString();
-      // GAP-2 (resolved): pusher-supplied slug/title take effect on update,
-      // subject to slug-uniqueness (§5.3).
+
+      if (contentHash !== existing.contentHash) {
+        // Different content hash + higher revision → replace graph, apply
+        // supplied metadata, bump revision; state unchanged.
+        if (req.slug !== undefined) {
+          this.assertValidSlug(req.slug);
+          this.assertSlugAvailable(req.slug, req.unitId);
+        }
+        existing.graph = req.graph;
+        existing.revision = req.revision;
+        existing.contentHash = contentHash;
+        existing.pushedAt = new Date().toISOString();
+        if (req.slug !== undefined) existing.slug = req.slug;
+        if (req.title !== undefined) existing.title = req.title;
+        if (req.visibility !== undefined) existing.visibility = req.visibility;
+        return { outcome: 'updated', unit: this.cloneUnit(existing) };
+      }
+
+      // Higher revision + same content hash.
+      if (metadataSame) {
+        // Advances the stored revision only; content/state/timestamps unchanged.
+        existing.revision = req.revision;
+        return { outcome: 'noop', unit: this.cloneUnit(existing) };
+      }
+      // Metadata-only change: apply metadata, bump revision, keep graph/state.
       if (req.slug !== undefined) {
         this.assertValidSlug(req.slug);
         this.assertSlugAvailable(req.slug, req.unitId);
-        existing.slug = req.slug;
       }
-      if (req.title !== undefined) {
-        existing.title = req.title;
-      }
+      if (req.slug !== undefined) existing.slug = req.slug;
+      if (req.title !== undefined) existing.title = req.title;
+      if (req.visibility !== undefined) existing.visibility = req.visibility;
+      existing.revision = req.revision;
+      existing.pushedAt = new Date().toISOString();
       return { outcome: 'updated', unit: this.cloneUnit(existing) };
     }
 
     // New unit id → created with the pushed state (§5.2).
     const slug = req.slug ?? req.unitId;
     this.assertValidSlug(slug);
-    // §5.3 — a PUBLISHED push must not shadow a slug already held by another
-    // non-DELETED unit.
     if (req.state === 'PUBLISHED') {
       this.assertSlugAvailable(slug, req.unitId);
     }
@@ -138,7 +243,8 @@ export class HostedUnitStore {
       pushedAt: new Date().toISOString(),
       revision: req.revision,
       state: req.state,
-      contentHash: req.contentHash,
+      contentHash,
+      visibility: req.visibility ?? 'public',
       graph: req.graph,
     };
     this.units.set(req.unitId, unit);
@@ -185,7 +291,6 @@ export class HostedUnitStore {
     if (unit.state === 'PUBLISHED') {
       unit.state = 'UNPUBLISHED';
     }
-    // DRAFT / UNPUBLISHED / DELETED → no-op success.
     return this.cloneUnit(unit);
   }
 
@@ -195,31 +300,38 @@ export class HostedUnitStore {
     if (unit.state !== 'DELETED') {
       unit.state = 'DELETED';
     }
-    // DELETED → no-op success.
     return this.cloneUnit(unit);
   }
 
-  /** §5.3 — update a unit's slug/title (subject to slug uniqueness). */
+  /** §5.3 — update a unit's slug/title/visibility (subject to slug uniqueness). */
   updateMetadata(unitId: string, changes: MetadataUpdate): HostedUnit {
     const unit = this.requireUnit(unitId);
-    // §5.1 — a DELETED unit is a tombstone; it is not recoverable through the
-    // normal surface, so metadata updates are rejected.
     if (unit.state === 'DELETED') {
       throw new UnitNotFoundError();
     }
+    // Validate all fields before mutating (no partial state on refusal).
     if (changes.slug !== undefined) {
       this.assertValidSlug(changes.slug);
       this.assertSlugAvailable(changes.slug, unitId);
-      unit.slug = changes.slug;
     }
-    // H4 — a metadata title must be a string (a non-string title would
-    // otherwise be stored as-is).
     if (changes.title !== undefined && typeof changes.title !== 'string') {
       throw new MalformedPushError('Malformed push request: title must be a string');
     }
-    if (changes.title !== undefined) {
-      unit.title = changes.title;
+    if (
+      changes.visibility !== undefined &&
+      changes.visibility !== 'public' &&
+      changes.visibility !== 'authenticated'
+    ) {
+      throw new MalformedPushError(
+        'Malformed push request: visibility must be public or authenticated',
+        'value-not-admitted',
+      );
     }
+    if (changes.slug !== undefined) unit.slug = changes.slug;
+    if (changes.title !== undefined) unit.title = changes.title;
+    if (changes.visibility !== undefined) unit.visibility = changes.visibility;
+    // AR-01 — metadata updates bump the revision.
+    unit.revision += 1;
     return this.cloneUnit(unit);
   }
 
@@ -251,23 +363,39 @@ export class HostedUnitStore {
     }
   }
 
-  /**
-   * §5.4 — reject slugs that are unservable: empty/whitespace-only (§5.4),
-   * reserved (`_` prefix, root slug), containing `/` (GAP-3 resolved — `/`
-   * is reserved as the slug/asset separator for the §5.6 static-asset store),
-   * `.`/`..` (path-traversal), or control characters.
-   */
+  /** §5.4 / AR-05 — reject invalid/reserved slugs. */
   private assertValidSlug(slug: string): void {
+    if (typeof slug !== 'string' || slug.trim().length === 0) {
+      throw new MalformedPushError('Malformed push request: invalid slug');
+    }
+    const reserved = new Set([
+      'mcp',
+      'auth',
+      'channel',
+      'bootstrap',
+      '.well-known',
+      '_astral',
+      '_operator',
+      'admin',
+      'operator',
+      'assets',
+      'static',
+      'favicon.ico',
+      'robots.txt',
+    ]);
     if (
-      typeof slug !== 'string' ||
-      slug.trim().length === 0 ||
+      slug.trim() !== slug ||
+      Buffer.byteLength(slug, 'utf8') > 128 ||
       slug.startsWith('_') ||
+      slug.startsWith('.') ||
       slug.includes('/') ||
+      slug.includes('\\') ||
       slug === '.' ||
       slug === '..' ||
-      /[\u0000-\u001f\u007f]/.test(slug)
+      /[\u0000-\u001f\u007f]/.test(slug) ||
+      reserved.has(slug.toLowerCase())
     ) {
-      throw new MalformedPushError('Malformed push request: invalid slug');
+      throw new MalformedPushError('Malformed push request: invalid slug', 'public-slug-refused');
     }
   }
 
@@ -282,3 +410,5 @@ export class HostedUnitStore {
     };
   }
 }
+
+export { VALID_TRANSITIONS };

@@ -36,8 +36,10 @@ import {
 import { handleMcpRequest, JsonRpcMessage } from '../mcp/protocol';
 import { assertSafeContent, SsrfBlockedError } from '../domain/ssrf';
 import {
+  AuthorizedCredential,
   DeletedUnitPushError,
   DuplicateSlugError,
+  InsufficientPushScopeError,
   InvalidStateTransitionError,
   MalformedGraphError,
   MalformedPushError,
@@ -45,6 +47,7 @@ import {
   PushRequest,
   StalePushError,
   SUPPORTED_SCHEMA_VERSION,
+  UnauthorizedPushError,
   UnitNotFoundError,
   UnsupportedSchemaVersionError,
 } from '../domain/types';
@@ -69,6 +72,8 @@ export class BodyTooLargeError extends Error {
 export interface AstralServerOptions {
   /** Tokens accepted as known suite tools for the `/_astral/*` surface (§7.2). */
   authorizedTokens?: string[];
+  /** Scoped suite service credentials (AR-07). */
+  authorizedCredentials?: AuthorizedCredential[];
   /** An existing store to wire (defaults to a fresh store with the tokens). */
   store?: HostedUnitStore;
   /** An existing asset store to wire (defaults to one over the store, §5.6). */
@@ -87,29 +92,47 @@ export interface AstralServerOptions {
  */
 export function createAstralServer(options: AstralServerOptions = {}): ReturnType<typeof createServer> {
   const tokens = new Set(options.authorizedTokens ?? []);
-  const store = options.store ?? new HostedUnitStore({ authorizedTokens: [...tokens] });
+  const credentials = options.authorizedCredentials ?? [];
+  const knownCredentialTokens = new Set<string>([
+    ...tokens,
+    ...credentials.map((c) => c.token),
+  ]);
+  const store =
+    options.store ??
+    new HostedUnitStore({
+      authorizedTokens: [...tokens],
+      authorizedCredentials: credentials,
+    });
   const assetStore = options.assetStore ?? new AssetStore(store);
   const siteStore = options.siteStore ?? new SiteStore(store);
   const publicStore = options.publicStore ?? new PublicStore();
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
 
   // §5.9 — the MCP dispatch surface over the same domain stores. The MCP server
-  // uses the first authorized token as its push credential (any accepted token
-  // works; with none, push/edit fail with UnauthorizedPushError, §7.2).
+  // uses the first authorized credential token (legacy or scoped) as its push
+  // credential; with none, push/edit fail with UnauthorizedPushError.
+  const mcpCredentialToken =
+    [...tokens][0] ?? credentials[0]?.token;
   const mcp = new AstralMcpServer({
     store,
     assetStore,
     siteStore,
     publicStore,
-    authToken: tokens.size > 0 ? [...tokens][0] : undefined,
+    authToken: mcpCredentialToken,
+    authorizedCredentials: credentials,
   });
+
+  function bearerToken(req: IncomingMessage): string | undefined {
+    const header = req.headers.authorization;
+    if (!header) return undefined;
+    const match = /^Bearer\s+(.+)$/.exec(header);
+    return match ? match[1] : undefined;
+  }
 
   /** §5.3 — a `/_astral/*` request must carry a known bearer token. */
   function isAuthorized(req: IncomingMessage): boolean {
-    const header = req.headers.authorization;
-    if (!header) return false;
-    const match = /^Bearer\s+(.+)$/.exec(header);
-    return match ? tokens.has(match[1]) : false;
+    const token = bearerToken(req);
+    return token !== undefined && knownCredentialTokens.has(token);
   }
 
   function readBody(req: IncomingMessage): Promise<string> {
@@ -317,6 +340,9 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
         }
         if (req.method === 'POST' && action === 'push') {
           const body = JSON.parse(await readBody(req)) as PushRequest;
+          // AR-07 — transport credential only; never trust body authToken.
+          const token = bearerToken(req);
+          body.authToken = token;
           const result = store.push(body);
           sendJson(res, 200, result);
           return;
@@ -427,6 +453,14 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
       }
       if (err instanceof SsrfBlockedError) {
         sendError(res, 400, 'content references an internal address');
+        return;
+      }
+      if (err instanceof UnauthorizedPushError) {
+        sendError(res, 401, 'unauthorized push');
+        return;
+      }
+      if (err instanceof InsufficientPushScopeError) {
+        sendError(res, 403, 'insufficient push scope');
         return;
       }
       if (err instanceof DuplicateSlugError || err instanceof InvalidStateTransitionError) {

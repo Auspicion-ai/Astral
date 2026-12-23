@@ -42,7 +42,7 @@ describe('Unit B — XSS (§7.4)', () => {
       makePush({
         unitId: 'u1',
         state: 'PUBLISHED',
-        contentHash: 'h1',
+
         revision: 1,
         graph: makeGraph({
           nodes: [{ id: 'n1', type: 'text', content: '<script>alert(1)</script>' }],

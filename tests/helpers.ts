@@ -1,3 +1,4 @@
+import { hashGraph } from '../src/domain/hash';
 import { HostedUnitStore } from '../src/domain/store';
 import {
   ProvidentGraph,
@@ -31,17 +32,32 @@ export function makeGraph(overrides?: Partial<ProvidentGraph>): ProvidentGraph {
   };
 }
 
-/** A valid push request; override any field. */
+/**
+ * A valid push request; override any field.
+ *
+ * The content hash is always the canonical hash of the graph (AR-01). Legacy
+ * tests that used a different contentHash token to represent different content
+ * get a distinct graph node so their intended content change is preserved.
+ */
 export function makePush(overrides?: Partial<PushRequest>): PushRequest {
+  const hasGraph = overrides?.graph !== undefined;
+  const graph = hasGraph ? (overrides!.graph as ProvidentGraph) : makeGraph();
+  const rest: Partial<PushRequest> = { ...overrides };
+  if (!hasGraph && rest.contentHash !== undefined) {
+    graph.nodes = [
+      { id: 'n1', type: 'text', content: String(rest.contentHash) },
+    ];
+  }
+  delete rest.contentHash;
   return {
     schemaVersion: SUPPORTED_SCHEMA_VERSION,
     unitId: 'unit-1',
-    graph: makeGraph(),
     state: 'DRAFT',
-    contentHash: 'hash-1',
     revision: 1,
     sourceTool: 'astrographer',
     authToken: AUTH_TOKEN,
-    ...overrides,
+    ...rest,
+    graph,
+    contentHash: hashGraph(graph),
   };
 }

@@ -99,7 +99,9 @@ export class AssetStore {
       contentType,
       uploadedAt: new Date().toISOString(),
     };
-    this.assets.set(this.key(unit.slug, path), asset);
+    // Asset identity is keyed by unit id + path so slug renames keep assets
+    // servable under the unit's current slug (AR-01 / Unit E).
+    this.assets.set(this.key(unit.unitId, path), asset);
     return { ...asset };
   }
 
@@ -107,11 +109,10 @@ export class AssetStore {
   listAssets(unitId: string): Asset[] {
     // §7.13 — unknown or DELETED unit id → UnitNotFoundError.
     const unit = this.store.get(unitId);
-    const prefix = unit.slug + '/';
     const list: Asset[] = [];
-    for (const [key, asset] of this.assets) {
-      if (key.startsWith(prefix)) {
-        list.push({ ...asset });
+    for (const asset of this.assets.values()) {
+      if (asset.unitId === unitId) {
+        list.push({ ...asset, slug: unit.slug });
       }
     }
     return list;
@@ -123,15 +124,15 @@ export class AssetStore {
     assertSafeAssetPath(path);
     // §7.7 — non-PUBLISHED or absent slug → PageNotFoundError.
     const unit = this.store.serve(slug);
-    const asset = this.assets.get(this.key(unit.slug, path));
+    const asset = this.assets.get(this.key(unit.unitId, path));
     if (!asset) {
       throw new PageNotFoundError();
     }
-    return { ...asset };
+    return { ...asset, slug: unit.slug };
   }
 
-  private key(slug: string, path: string): string {
-    return slug + '/' + path;
+  private key(unitId: string, path: string): string {
+    return unitId + '/' + path;
   }
 }
 
@@ -144,7 +145,7 @@ export class AssetStore {
  * fully-decoded stored path is always servable (serving decodes to the same
  * canonical form), so no stored-but-unservable state can arise.
  */
-function normalizeAssetPath(path: string): string {
+export function normalizeAssetPath(path: string): string {
   if (typeof path !== 'string') {
     throw new InvalidAssetError('Asset path must be a string');
   }

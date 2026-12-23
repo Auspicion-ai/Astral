@@ -1,5 +1,7 @@
 # Unit C — Public Serving: Green-Scenario Artifact
 
+> **HISTORICAL — pre-ruling (2026-09-01) evidence.** This artifact covers the old Units A–D contract and is retained for provenance only; see  and  for the revised Units E–K contract.
+
 - **Author:** Blind-test writer (Unit C — Public serving).
 - **Authority:** `docs/specs/astral-mvp-design.md` (§5.8 direct VPS hosting + DNS
   addressing + TLS-at-host, §5.9 MCP surface / `astral_get_public_status` +

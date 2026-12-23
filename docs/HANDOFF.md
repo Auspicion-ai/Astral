@@ -43,6 +43,32 @@ No suite tool's source has been consumed against its contract yet, so no
 sibling-tool defect has been discovered. The first handoff round will open when
 a suite tool's source is consumed against its `docs/specs/*.md` contract.
 
+## Round 2 — Astral–Firmament foundation extension gaps (2026-12-23)
+
+The 2026-12-23 revised scope (D-AST-01…10 + approved Provident-Node foundation
+extensions) exposed cross-project gaps in the handoff foundation contracts.
+These are recorded in `docs/defects.md` as **GAP-11…GAP-20** and are handoff
+candidates for the owning projects; this repo does NOT patch another project's
+source. Astral provides labeled local reference adapters/seams for the
+standalone harness and records foundation ownership here.
+
+| GAP | Owning project | Issue summary | Astral consumer workaround |
+| --- | --- | --- | --- |
+| **GAP-11** | Provident-Node (`security-auth`) | Scoped suite service credentials (toolId/scopes incl. `astral:push`/expiry, bridge mTLS identity) not contracted (D-AST-09 remaining work). | Reference `ScopedCredentialVerifier` seam; transport-only credentials. |
+| **GAP-12** | Provident-Node (`shared-contracts`/`content-store`) | `HostedUnitMetadata` lacks unit-level `visibility: 'public'\|'authenticated'`. | Optional Astral-local visibility field. |
+| **GAP-13** | Provident-Node (`host-runtime`) | No declared general module HTTP ingestion-route capability (D-AST-09 vs D-33/D-40); production push route needs a host-runtime seam or MCP/bridge mTLS route. | Reference `POST /_astral/push` on app/operator harness. |
+| **GAP-14** | Provident-Node (`security-auth`/`host-runtime`) | Required OAuth/OIDC connector validation and authenticated-viewer claim port not defined in handoff. | Fail-closed `OAuthOidcConnector` seam. |
+| **GAP-15** | Provident-Node (`host-runtime`/`shared-contracts`) | Public listener/env/CLI and public host config naming unspecified (coordinator gap). | Server options `publicHost`/`appHost`/`operatorHost`. |
+| **GAP-16** | Provident-Node (`host-runtime`) | Real native TLS/ACME/SNI/cert-vault/trusted-proxy implementation absent from handoff (PLAN ONLY shared-contracts only). | `TlsReferenceAdapter` validation/status; no real cert issuance; refuses false assurance. |
+| **GAP-17** | Provident-Node (`content-store`/`host-runtime`) | Real `content/` ProfileLayout store, atomic writes, FileAccessEvent, reconstruction, public asset serving absent from handoff. | In-memory `ContentAssetReferenceStore` with bounds/path jail/digest/version; provider port seam. |
+| **GAP-18** | Provident-Node (`module-system`/`security-auth`/`packaging`) | Signed-bundle installer/trust persistence/artifact store/combined assembly absent from handoff. | `BundleReferenceVerifier` Ed25519 + in-memory trust/install records; private keys never accepted/stored. |
+| **GAP-19** | Provident-Node (`host-runtime`/`mcp-surface`/`security-auth`) | `BridgePort` outbound tunnel/keepalive/static address and `AdminRoutePanelPort` authority/dispatch absent from handoff. | `BridgeReferencePort` state/status adapter + `OperatorPaneReferenceRegistry`; no tunnel/network code. |
+| **GAP-20** | Provident-Node/Firmament (open/deferred) | NAT keepalive/mTLS enrollment (`firmament.md` §7.3); E2E encrypted-session key lifecycle (`firmament.md` §7.4); later-phase offline cache (D-AST-08). | `bridge-cache-unsupported`/`encryptedSession` boolean seams only; tracked in `docs/pending.md`. |
+
+**Astral-internal resolved gap:** GAP-21 — revised contract import dropped
+GAP-3/5/6/7/8/9 pins and `docs/specs/firmament.md`; restored/adapted in the
+2026-12-23 spec-reconciliation unit (AR-09).
+
 ## Handoff mechanics
 
 - The owning project receives these as issues (symptom / reproduction / root

@@ -1,0 +1,2260 @@
+{
+  "schemaVersion": 1,
+  "description": "Canonical LIMITS table keys (value/unit/overflow) and input-only aliases; component slices are views and must not add numeric defaults.",
+  "canonical": {
+    "journal.maxEntries": {
+      "default": "20000",
+      "unit": "entries",
+      "overflow": "compact; hard-cap `refuse:journal-storage-failed`"
+    },
+    "journal.maxBytes": {
+      "default": "33554432",
+      "unit": "bytes",
+      "overflow": "compact; hard-cap `refuse:journal-storage-failed`"
+    },
+    "journal.replayPageEntries": {
+      "default": "500",
+      "unit": "entries",
+      "overflow": "page truncation with `floor-required`/continuation per replay contract"
+    },
+    "journal.replayPageBytes": {
+      "default": "2097152",
+      "unit": "bytes",
+      "overflow": "page truncation"
+    },
+    "journal.floorMaxBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "`refuse:journal-storage-failed` / candidate abort"
+    },
+    "journal.floorMaxPendingRecords": {
+      "default": "4096",
+      "unit": "records",
+      "overflow": "`refuse:pending-control-limit-refused`"
+    },
+    "journal.maxControlStateBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:journal-storage-failed`"
+    },
+    "journal.compaction.thresholdEntries": {
+      "default": "5000",
+      "unit": "entries",
+      "overflow": "triggers candidate build"
+    },
+    "journal.compaction.thresholdBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "triggers candidate build"
+    },
+    "journal.compaction.minAgeMs": {
+      "default": "600000",
+      "unit": "ms",
+      "overflow": "hysteresis; tests override via testSeams"
+    },
+    "journal.retainedFloorsMax": {
+      "default": "3",
+      "unit": "floors",
+      "overflow": "old + current + candidate only; barrier prevents early GC"
+    },
+    "journal.entryMaxBytes": {
+      "default": "262144",
+      "unit": "bytes",
+      "overflow": "`refuse:journal-entry-oversize`/`journal-invalid-event`"
+    },
+    "journal.entryMaxDepth": {
+      "default": "16",
+      "unit": "depth",
+      "overflow": "`refuse:journal-entry-oversize`/`journal-invalid-event`"
+    },
+    "journal.frameMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "bounded framing/chunking"
+    },
+    "journal.floorChunkBytes": {
+      "default": "262144",
+      "unit": "bytes",
+      "overflow": "bounded framing/chunking"
+    },
+    "journal.replayWaitersPerSession": {
+      "default": "32",
+      "unit": "waiters",
+      "overflow": "`refuse:journal-waiter-limit`/timeout"
+    },
+    "journal.replayWaitMaxMs": {
+      "default": "25000",
+      "unit": "ms",
+      "overflow": "`refuse:journal-waiter-limit`/timeout"
+    },
+    "journal.streamsMaxConcurrentPerSession": {
+      "default": "16",
+      "unit": "streams",
+      "overflow": "`refuse:journal-stream-limit`"
+    },
+    "journal.idempotencyRetentionMs": {
+      "default": "604800000",
+      "unit": "ms",
+      "overflow": "durable dedup window; evicted/expired named outcome"
+    },
+    "journal.idempotencyMaxKeysPerSession": {
+      "default": "10000",
+      "unit": "keys",
+      "overflow": "durable dedup window; evicted/expired named outcome"
+    },
+    "journal.idempotencyShardMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "rotate/compact shard and evict expired keys; hard-cap `refuse:journal-storage-failed`"
+    },
+    "journal.segmentRotateBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "rotate segment"
+    },
+    "journal.segmentRotateEntries": {
+      "default": "5000",
+      "unit": "entries",
+      "overflow": "rotate segment"
+    },
+    "journal.barrierStallAlertMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "stalled-barrier alert metric (never auto-discard)"
+    },
+    "journal.subscribersMax": {
+      "default": "256",
+      "unit": "subs",
+      "overflow": "slow subscriber detach/coalesce"
+    },
+    "journal.subscriberQueueItems": {
+      "default": "256",
+      "unit": "items",
+      "overflow": "slow subscriber detach/coalesce"
+    },
+    "journal.subscriberQueueBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "slow subscriber detach/coalesce"
+    },
+    "journal.statusMaxActiveLabels": {
+      "default": "256",
+      "unit": "labels",
+      "overflow": "prune on removal"
+    },
+    "journal.retiredEpochRetentionMs": {
+      "default": "604800000",
+      "unit": "ms",
+      "overflow": "epoch retention from table; bounded global floor-body cache LRU (canonical; old `journal.floorBodyCacheGlobalMaxBytes` aliases here)"
+    },
+    "journal.floorCacheMaxBytes": {
+      "default": "67108864",
+      "unit": "bytes",
+      "overflow": "epoch retention from table; bounded global floor-body cache LRU (canonical; old `journal.floorBodyCacheGlobalMaxBytes` aliases here)"
+    },
+    "pending.resultCacheMaxEntries": {
+      "default": "64",
+      "unit": "entries",
+      "overflow": "`purge` TTL expiry/oldest only (D-19 retains settled result short TTL for idempotent replay); new result `refuse:pending-result-refused`"
+    },
+    "pending.resultCacheMaxBytes": {
+      "default": "2097152",
+      "unit": "bytes",
+      "overflow": "`purge`/`refuse:pending-result-refused`"
+    },
+    "pending.resultCacheMaxEntryBytes": {
+      "default": "262144",
+      "unit": "bytes",
+      "overflow": "`refuse:pending-result-refused` (no full payload in floor/journal)"
+    },
+    "pending.resultCacheTtlMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "`purge` on TTL expiry/timeout/revocation/compaction/tab removal (D-19 retains settled result for short TTL idempotent replay; not purged upon settle)"
+    },
+    "pending.resultRefMaxBytes": {
+      "default": "256",
+      "unit": "bytes",
+      "overflow": "opaque bounded reference only; oversize `refuse:pending-result-refused`"
+    },
+    "ws.maxConnectionsPerSession": {
+      "default": "32",
+      "unit": "connections",
+      "overflow": "`deny`/`close` with `channel-rate-limited`"
+    },
+    "ws.maxConnectionsPerHost": {
+      "default": "256",
+      "unit": "connections",
+      "overflow": "`deny`/`close` with `channel-rate-limited`"
+    },
+    "ws.maxFrameBytes": {
+      "default": "524288",
+      "unit": "bytes",
+      "overflow": "close/`refuse:channel-payload-oversize`"
+    },
+    "ws.maxMessageBytes": {
+      "default": "524288",
+      "unit": "bytes",
+      "overflow": "close/`refuse:channel-payload-oversize`"
+    },
+    "ws.maxQueuedMessagesPerConnection": {
+      "default": "256",
+      "unit": "messages",
+      "overflow": "coalesce dirty signals; `close` slow consumer `channel-busy`"
+    },
+    "channel.envelopeMaxDepth": {
+      "default": "32",
+      "unit": "depth",
+      "overflow": "`refuse:channel-payload-invalid`"
+    },
+    "channel.sessionsMaxPerHost": {
+      "default": "64",
+      "unit": "sessions",
+      "overflow": "`refuse:channel-busy`"
+    },
+    "channel.pendingSyncMaxParticipantsPerSession": {
+      "default": "8",
+      "unit": "members",
+      "overflow": "`refuse:channel-pending-limit` (explicit membership only)"
+    },
+    "channel.pendingSyncJoinRatePerMinute": {
+      "default": "10",
+      "unit": "joins",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "channel.rpcResultCacheMaxEntries": {
+      "default": "128",
+      "unit": "entries",
+      "overflow": "evict/expire; `idempotency-evicted`/`idempotency-expired`"
+    },
+    "channel.rpcResultCacheMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "evict/expire; `idempotency-evicted`/`idempotency-expired`"
+    },
+    "channel.pollMaxWaitMs": {
+      "default": "25000",
+      "unit": "ms",
+      "overflow": "`channel-waiter-limit`"
+    },
+    "channel.pollMaxWaitersPerSession": {
+      "default": "32",
+      "unit": "waiters",
+      "overflow": "`channel-waiter-limit`"
+    },
+    "channel.floorStreamMaxConcurrentPerSession": {
+      "default": "16",
+      "unit": "streams",
+      "overflow": "`channel-stream-limit`"
+    },
+    "channel.idempotencyCacheMaxEntries": {
+      "default": "256",
+      "unit": "entries",
+      "overflow": "optimization only; journal authoritative"
+    },
+    "channel.leaseRenewIntervalMs": {
+      "default": "15000",
+      "unit": "ms",
+      "overflow": "`channel-lease-expired`"
+    },
+    "channel.leaseExpiryMs": {
+      "default": "45000",
+      "unit": "ms",
+      "overflow": "`channel-lease-expired`"
+    },
+    "channel.leaseGraceMs": {
+      "default": "15000",
+      "unit": "ms",
+      "overflow": "`channel-lease-expired`"
+    },
+    "channel.rateRequestsPerSecPerPrincipal": {
+      "default": "50",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`; per-module attribution keys below"
+    },
+    "channel.rateBurst": {
+      "default": "100",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`; per-module attribution keys below"
+    },
+    "channel.statusMaxLabelsPerSection": {
+      "default": "256",
+      "unit": "labels",
+      "overflow": "prune on removal"
+    },
+    "channel.requestIdMaxBytes": {
+      "default": "128",
+      "unit": "bytes",
+      "overflow": "`refuse:channel-payload-invalid`"
+    },
+    "channel.idempotencyKeyMaxBytes": {
+      "default": "128",
+      "unit": "bytes",
+      "overflow": "`refuse:channel-payload-invalid`"
+    },
+    "channel.rateRequestsPerSecPerModule": {
+      "default": "50",
+      "unit": "requests",
+      "overflow": "`refuse:channel-module-rate-limited` per module"
+    },
+    "channel.rateBurstPerModule": {
+      "default": "100",
+      "unit": "requests",
+      "overflow": "`refuse:channel-module-rate-limited` per module"
+    },
+    "channel.rateRequestsPerSecPerTab": {
+      "default": "25",
+      "unit": "requests",
+      "overflow": "per-tab fairness refusal"
+    },
+    "channel.rateBurstPerTab": {
+      "default": "50",
+      "unit": "requests",
+      "overflow": "per-tab fairness refusal"
+    },
+    "ws.upgradeNonceTtlMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "single-use upgrade nonce; `refuse:channel-rate-limited` (`channel.wsNonceMaxAgeMs` aliases `ws.upgradeNonceTtlMs`)"
+    },
+    "ws.maxUpgradeAttemptsPerMinute": {
+      "default": "60",
+      "unit": "attempts",
+      "overflow": "single-use upgrade nonce; `refuse:channel-rate-limited` (`channel.wsNonceMaxAgeMs` aliases `ws.upgradeNonceTtlMs`)"
+    },
+    "channel.wsNonceMaxPerSession": {
+      "default": "8",
+      "unit": "nonces",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "channel.promptTimeoutMs": {
+      "default": "120000",
+      "unit": "ms",
+      "overflow": "prompt timeout `refuse:tabs-cancelled`; concurrency `refuse:tabs-prompt-busy`"
+    },
+    "channel.promptMaxConcurrentReservations": {
+      "default": "8",
+      "unit": "reservations",
+      "overflow": "prompt timeout `refuse:tabs-cancelled`; concurrency `refuse:tabs-prompt-busy`"
+    },
+    "channel.ownerReadBatchMax": {
+      "default": "128",
+      "unit": "entries",
+      "overflow": "follower owner-read page truncation/backpressure"
+    },
+    "channel.ownerReadCoalesceWindowMs": {
+      "default": "16",
+      "unit": "ms",
+      "overflow": "coalesce read-only owner-queue re-reads"
+    },
+    "channel.followerReadCacheMaxEntries": {
+      "default": "256",
+      "unit": "entries",
+      "overflow": "bounded LRU eviction"
+    },
+    "channel.followerReadCacheMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "bounded LRU eviction"
+    },
+    "channel.followerReadQueueMax": {
+      "default": "128",
+      "unit": "requests",
+      "overflow": "`refuse:channel-backpressure`"
+    },
+    "ws.maxQueuedBytesPerConnection": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`close` slow consumer `channel-busy`"
+    },
+    "ws.heartbeatIntervalMs": {
+      "default": "15000",
+      "unit": "ms",
+      "overflow": "liveness check; disconnect does not remove membership (D-07)"
+    },
+    "ws.heartbeatTimeoutMs": {
+      "default": "45000",
+      "unit": "ms",
+      "overflow": "detach socket; membership retained until explicit end/eviction"
+    },
+    "channel.rpcTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "`refuse:channel-timeout`"
+    },
+    "channel.rpcMaxTimeoutMs": {
+      "default": "120000",
+      "unit": "ms",
+      "overflow": "`refuse:channel-timeout`"
+    },
+    "channel.maxRpcInFlightPerTab": {
+      "default": "32",
+      "unit": "requests",
+      "overflow": "`refuse:channel-busy`/`channel-backpressure`"
+    },
+    "channel.rpcMaxInFlightPerSession": {
+      "default": "256",
+      "unit": "requests",
+      "overflow": "`refuse:channel-busy`/`channel-backpressure`"
+    },
+    "channel.maxSubscriptionsPerTab": {
+      "default": "256",
+      "unit": "subscriptions",
+      "overflow": "`refuse:channel-busy`"
+    },
+    "channel.deliveryCoalesceWindowMs": {
+      "default": "50",
+      "unit": "ms",
+      "overflow": "coalesce repaint/dirty signals only"
+    },
+    "channel.maxTabsPerSession": {
+      "default": "32",
+      "unit": "tabs",
+      "overflow": "`refuse:channel-rate-limited` / new-tab refusal"
+    },
+    "channel.reconnectBackoffMinMs": {
+      "default": "250",
+      "unit": "ms",
+      "overflow": "backoff floor"
+    },
+    "channel.reconnectBackoffMaxMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "backoff ceiling"
+    },
+    "channel.reconnectJitterRatio": {
+      "default": "0.2",
+      "unit": "ratio",
+      "overflow": "jitter"
+    },
+    "rest.maxRequestBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:channel-payload-invalid`"
+    },
+    "rest.maxResponseBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "bounded error/refusal"
+    },
+    "rest.maxConcurrentRequests": {
+      "default": "64",
+      "unit": "requests",
+      "overflow": "`refuse:channel-busy`"
+    },
+    "rest.longPollMaxWaitMs": {
+      "default": "25000",
+      "unit": "ms",
+      "overflow": "poll timeout response"
+    },
+    "rest.longPollMaxConnections": {
+      "default": "64",
+      "unit": "connections",
+      "overflow": "`deny`/`refuse:channel-busy`"
+    },
+    "rest.maxPollPageEntries": {
+      "default": "500",
+      "unit": "entries",
+      "overflow": "page continuation"
+    },
+    "rest.maxPollPageBytes": {
+      "default": "2097152",
+      "unit": "bytes",
+      "overflow": "page continuation"
+    },
+    "mcp.maxRequestBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:channel-payload-invalid`"
+    },
+    "mcp.maxResponseBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "bounded refusal/truncation by contract"
+    },
+    "mcp.maxConcurrentRequestsPerConnection": {
+      "default": "16",
+      "unit": "requests",
+      "overflow": "`refuse:channel-busy`"
+    },
+    "mcp.maxSessions": {
+      "default": "128",
+      "unit": "sessions",
+      "overflow": "`deny`/`refuse:channel-rate-limited`"
+    },
+    "mcp.maxSessionsPerPrincipal": {
+      "default": "16",
+      "unit": "sessions",
+      "overflow": "`deny`/`refuse:channel-rate-limited`"
+    },
+    "mcp.sessionIdleTtlMs": {
+      "default": "900000",
+      "unit": "ms",
+      "overflow": "reap idle session"
+    },
+    "mcp.maxSseStreams": {
+      "default": "32",
+      "unit": "streams",
+      "overflow": "`deny`/`refuse:channel-rate-limited`"
+    },
+    "mcp.maxSseStreamsPerConnection": {
+      "default": "4",
+      "unit": "streams",
+      "overflow": "`deny`"
+    },
+    "mcp.requestsPerWindow": {
+      "default": "600",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "mcp.rateWindowMs": {
+      "default": "60000",
+      "unit": "ms",
+      "overflow": "rate window"
+    },
+    "mcp.rateBurst": {
+      "default": "60",
+      "unit": "requests",
+      "overflow": "burst allowance"
+    },
+    "mcp.initializePerMinutePerIp": {
+      "default": "60",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "mcp.idempotencyCacheEntries": {
+      "default": "2048",
+      "unit": "entries",
+      "overflow": "bounded MCP host-global in-memory result cache; canonical full key `(origin:'host', principalRef keyed hash/opaque ref never raw agent token, transportSessionId, callerClass:'agent', moduleName?, activationId?, activationGeneration?, verifiedModuleHandle?, toolName, canonicalArgsDigest, idempotencyKey)`; no cross-module/activation/handle reuse; never session/tab pending-cache or journal payload fallthrough"
+    },
+    "mcp.idempotencyTtlMs": {
+      "default": "600000",
+      "unit": "ms",
+      "overflow": "MCP host-global in-memory result-cache TTL; canonical full key above; local miss/expiry/eviction within journal retention returns `idempotency-expired`/`pending-result-expired`; consults journal/channel metadata only, never recorded result/re-execute"
+    },
+    "mcp.idempotencyMaxEntryBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "max serialized full result payload entry size in MCP in-memory cache; result exceeding cap is NOT cached and never truncated; caller still receives full response up to `mcp.maxResponseBytes`; retry cannot replay and returns `idempotency-expired` (read-only/idempotent may safely re-derive/re-read)"
+    },
+    "mcp.idempotencyCacheMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "MCP host-global bounded in-memory result-cache aggregate cap; enforced before insert with per-principal/session fair accounting (LRU/expire); never durable; miss returns named expiry refusal; no journal payload fallback"
+    },
+    "mcp.writeBufferHighWaterBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "`close` slow consumer with named timeout"
+    },
+    "mcp.maxQueuedNotificationsPerConnection": {
+      "default": "256",
+      "unit": "notifications",
+      "overflow": "coalesce/drop coalescible notifications only; never replies"
+    },
+    "mcp.notificationCoalesceWindowMs": {
+      "default": "100",
+      "unit": "ms",
+      "overflow": "coalesce dirty graph/module notifications"
+    },
+    "service.maxInFlightPerService": {
+      "default": "16",
+      "unit": "requests",
+      "overflow": "`refuse:service-timeout` detail reason `queue-full`"
+    },
+    "service.maxInFlightPerModule": {
+      "default": "32",
+      "unit": "requests",
+      "overflow": "`refuse:service-timeout` detail reason `queue-full`"
+    },
+    "service.maxConcurrentSpawns": {
+      "default": "8",
+      "unit": "processes",
+      "overflow": "queue below"
+    },
+    "service.spawnQueueMax": {
+      "default": "16",
+      "unit": "spawns",
+      "overflow": "`refuse:service-refused` (spawn-queue overflow)"
+    },
+    "service.requestQueueMax": {
+      "default": "64",
+      "unit": "requests",
+      "overflow": "`refuse:service-timeout` detail reason `queue-full`"
+    },
+    "service.requestHeaderMaxBytes": {
+      "default": "16384",
+      "unit": "bytes",
+      "overflow": "`refuse:service-body-refused`"
+    },
+    "service.responseHeaderMaxBytes": {
+      "default": "16384",
+      "unit": "bytes",
+      "overflow": "refusal"
+    },
+    "service.requestBodyMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:service-body-refused`"
+    },
+    "service.responseBodyMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "`refuse:service-body-refused`"
+    },
+    "service.requestTimeoutMs": {
+      "default": "15000",
+      "unit": "ms",
+      "overflow": "`refuse:service-timeout`"
+    },
+    "service.readyTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "readiness failure `service-refused`/`service-not-ready`"
+    },
+    "service.stopGraceMs": {
+      "default": "5000",
+      "unit": "ms",
+      "overflow": "SIGTERM grace then escalation"
+    },
+    "service.killEscalationMs": {
+      "default": "2000",
+      "unit": "ms",
+      "overflow": "SIGKILL/process-group escalation"
+    },
+    "service.restartMax": {
+      "default": "5",
+      "unit": "restarts",
+      "overflow": "stop/refused state"
+    },
+    "service.restartBackoffBaseMs": {
+      "default": "500",
+      "unit": "ms",
+      "overflow": "bounded backoff"
+    },
+    "service.restartBackoffMaxMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "backoff ceiling"
+    },
+    "service.logRingLines": {
+      "default": "500",
+      "unit": "lines",
+      "overflow": "ring rotate"
+    },
+    "service.logRingBytes": {
+      "default": "262144",
+      "unit": "bytes",
+      "overflow": "ring rotate (`rotate`)"
+    },
+    "service.globalLogMemoryBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "global budget; oldest ring evicted/rotate"
+    },
+    "service.checksMaxCount": {
+      "default": "16",
+      "unit": "count",
+      "overflow": "`service-check-failed`/`service-override-malformed`"
+    },
+    "service.checkMaxBytes": {
+      "default": "4096",
+      "unit": "bytes",
+      "overflow": "`service-check-failed`/`service-override-malformed`"
+    },
+    "service.checkTimeoutMs": {
+      "default": "10000",
+      "unit": "ms",
+      "overflow": "`service-check-failed`/`service-override-malformed`"
+    },
+    "service.lifecycleArgsMaxCount": {
+      "default": "64",
+      "unit": "count",
+      "overflow": "`service-lifecycle-malformed` (aliases: singular `lifecycleArgMaxBytes`, `envMaxCount`, `envMaxBytes`)"
+    },
+    "service.lifecycleArgsMaxBytes": {
+      "default": "4096",
+      "unit": "bytes",
+      "overflow": "`service-lifecycle-malformed` (aliases: singular `lifecycleArgMaxBytes`, `envMaxCount`, `envMaxBytes`)"
+    },
+    "service.lifecycleEnvMaxCount": {
+      "default": "64",
+      "unit": "count",
+      "overflow": "`service-lifecycle-malformed` (aliases: singular `lifecycleArgMaxBytes`, `envMaxCount`, `envMaxBytes`)"
+    },
+    "service.lifecycleEnvMaxBytes": {
+      "default": "16384",
+      "unit": "bytes",
+      "overflow": "`service-lifecycle-malformed` (aliases: singular `lifecycleArgMaxBytes`, `envMaxCount`, `envMaxBytes`)"
+    },
+    "service.servicesPerModule": {
+      "default": "32",
+      "unit": "services",
+      "overflow": "`service-refused`"
+    },
+    "service.perModuleRatePerSec": {
+      "default": "50",
+      "unit": "requests",
+      "overflow": "`refuse:service-refused` per-module rate limit (aliases: `service.perModuleRequestRatePerSec`/`service.perModuleRequestRateBurst`)"
+    },
+    "service.perModuleRateBurst": {
+      "default": "100",
+      "unit": "requests",
+      "overflow": "`refuse:service-refused` per-module rate limit (aliases: `service.perModuleRequestRatePerSec`/`service.perModuleRequestRateBurst`)"
+    },
+    "service.perModuleRequestQuota": {
+      "default": "32",
+      "unit": "requests",
+      "overflow": "bounded per-module request concurrency quota (same bound as `service.maxInFlightPerModule`); `refuse:service-timeout` detail `queue-full`"
+    },
+    "service.secretHeadersMaxCount": {
+      "default": "8",
+      "unit": "entries",
+      "overflow": "`service-override-malformed`"
+    },
+    "service.secretHeaderValueRefMaxBytes": {
+      "default": "512",
+      "unit": "bytes",
+      "overflow": "`service-override-malformed`"
+    },
+    "service.captureTextMaxChars": {
+      "default": "200",
+      "unit": "characters",
+      "overflow": "`capture.prefix`/`capture.expect` max UTF-16 length; `prefix` trimmed non-empty, both reject U+0000-U+001F; overflow/invalid refused `service-lifecycle-malformed` subject `<name>:capture.prefix`/`<name>:capture.expect`"
+    },
+    "service.captureHeaderMaxChars": {
+      "default": "64",
+      "unit": "characters",
+      "overflow": "`capture.header` max RFC-token length; missing/empty/invalid/over refused `service-lifecycle-malformed` subject `<name>:capture.header`"
+    },
+    "service.captureSchemeMaxChars": {
+      "default": "32",
+      "unit": "characters",
+      "overflow": "`capture.scheme` max RFC-token length; invalid/over refused `service-lifecycle-malformed` subject `<name>:capture.scheme`"
+    },
+    "service.captureMaxChars": {
+      "default": "4096",
+      "unit": "characters",
+      "overflow": "`capture.maxChars` default; integer range 16-65536; out-of-range refused `service-lifecycle-malformed` subject `<name>:capture.maxChars`; captured value over bound is ignored (door `service-auth-unavailable` if no token)"
+    },
+    "service.captureLineMaxChars": {
+      "default": "65536",
+      "unit": "characters",
+      "overflow": "stdout line bound; a longer line is dropped whole with log marker and the rest discarded to newline (no capture/readiness); never fails start"
+    },
+    "storage.maxBodyBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:storage-body-refused`"
+    },
+    "storage.maxListingEntries": {
+      "default": "10000",
+      "unit": "entries",
+      "overflow": "`refuse:storage-limit-refused`"
+    },
+    "storage.maxListingBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:storage-limit-refused`"
+    },
+    "storage.maxPathDepth": {
+      "default": "16",
+      "unit": "segments",
+      "overflow": "`refuse:storage-path-refused`"
+    },
+    "storage.maxSegmentBytes": {
+      "default": "255",
+      "unit": "bytes",
+      "overflow": "`refuse:storage-path-refused`"
+    },
+    "storage.maxPathBytes": {
+      "default": "1024",
+      "unit": "bytes",
+      "overflow": "`refuse:storage-path-refused`"
+    },
+    "storage.quotaPolicy": {
+      "default": "none-monitored",
+      "unit": "policy",
+      "overflow": "no per-root quota; disk policy + monitoring (`storage.usageReportIntervalMs`)"
+    },
+    "storage.usageReportIntervalMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "status/metrics usage sample"
+    },
+    "storage.usageAlertBytes": {
+      "default": "1073741824",
+      "unit": "bytes",
+      "overflow": "alert/status metric (no per-root hard quota)"
+    },
+    "storage.freeSpaceReserveBytes": {
+      "default": "268435456",
+      "unit": "bytes",
+      "overflow": "reserve; ENOSPC mapped named refusal/alert"
+    },
+    "storage.optionalQuotaBytes": {
+      "default": "0",
+      "unit": "bytes",
+      "overflow": "0 = disabled default; deployment opt-in quota"
+    },
+    "storage.globalTempMaxBytes": {
+      "default": "16777216",
+      "unit": "bytes",
+      "overflow": "`refuse:storage-limit-refused`; cleanup on failure"
+    },
+    "storage.moduleTempMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "`refuse:storage-limit-refused`; cleanup on failure"
+    },
+    "storage.moduleWriteRatePerSec": {
+      "default": "50",
+      "unit": "writes",
+      "overflow": "`refuse:storage-limit-refused` per module"
+    },
+    "storage.moduleWriteBurst": {
+      "default": "100",
+      "unit": "writes",
+      "overflow": "`refuse:storage-limit-refused` per module"
+    },
+    "dialogue.maxTransferBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:dialogue-limit-refused` (v1 text-only; binary/oversize refused by name)"
+    },
+    "dialogue.chunkBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "bounded streaming chunks"
+    },
+    "dialogue.maxOpenTransfersPerSession": {
+      "default": "4",
+      "unit": "transfers",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "dialogue.maxListingEntries": {
+      "default": "10000",
+      "unit": "entries",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "dialogue.listingMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "max cumulative directory-listing response bytes; overflow `dialogue-limit-refused`"
+    },
+    "dialogue.listingMaxDepth": {
+      "default": "16",
+      "unit": "segments",
+      "overflow": "max dialogue logical listing/path depth; overflow `dialogue-limit-refused`"
+    },
+    "dialogue.transferTimeoutMs": {
+      "default": "60000",
+      "unit": "ms",
+      "overflow": "transfer timer/stalled/pre-stream timeout before `responseServed`; overflow refuses `dialogue-failed` (never `dialogue-limit-refused`)"
+    },
+    "dialogue.grantTtlMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "grant expires/withdraws with activation; named refusal"
+    },
+    "dialogue.globalStagingMaxBytes": {
+      "default": "16777216",
+      "unit": "bytes",
+      "overflow": "`refuse:dialogue-limit-refused` / cleanup"
+    },
+    "dialogue.globalQueueMax": {
+      "default": "32",
+      "unit": "transfers",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "dialogue.maxConcurrentTransfersGlobal": {
+      "default": "16",
+      "unit": "transfers",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "dialogue.pickRequestTtlMs": {
+      "default": "120000",
+      "unit": "ms",
+      "overflow": "`dialogue-pick-stale`"
+    },
+    "dialogue.perModuleStagingMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "dialogue.perModuleOpenTransfersMax": {
+      "default": "4",
+      "unit": "transfers",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "dialogue.perModuleQueueMax": {
+      "default": "8",
+      "unit": "transfers",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "dialogue.perModuleRatePerSec": {
+      "default": "50",
+      "unit": "ops",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "dialogue.perModuleRateBurst": {
+      "default": "100",
+      "unit": "ops",
+      "overflow": "`refuse:dialogue-limit-refused`"
+    },
+    "audit.maxFileBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "rotate with append-only marker (`0600`)"
+    },
+    "audit.rotationMaxFiles": {
+      "default": "10",
+      "unit": "files",
+      "overflow": "rotate/retain"
+    },
+    "audit.totalRetentionBytes": {
+      "default": "83886080",
+      "unit": "bytes",
+      "overflow": "delete oldest rotated files only after rotation marker"
+    },
+    "audit.maxRowBytes": {
+      "default": "16384",
+      "unit": "bytes",
+      "overflow": "bounded row/truncated marker; no secrets"
+    },
+    "log.maxMessageBytes": {
+      "default": "8192",
+      "unit": "bytes",
+      "overflow": "`truncate-marker`"
+    },
+    "log.maxLineBytes": {
+      "default": "16384",
+      "unit": "bytes",
+      "overflow": "`truncate-marker`"
+    },
+    "log.memoryRingBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "ring rotation/evict oldest"
+    },
+    "log.rotationMaxFiles": {
+      "default": "5",
+      "unit": "files",
+      "overflow": "rotate/retain"
+    },
+    "log.totalRetentionBytes": {
+      "default": "16777216",
+      "unit": "bytes",
+      "overflow": "delete oldest rotated files"
+    },
+    "host.httpRequestTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "response refusal/close"
+    },
+    "host.httpHeadersTimeoutMs": {
+      "default": "15000",
+      "unit": "ms",
+      "overflow": "close connection"
+    },
+    "host.httpKeepAliveTimeoutMs": {
+      "default": "5000",
+      "unit": "ms",
+      "overflow": "close idle connection"
+    },
+    "host.readinessTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "preflight readiness failure"
+    },
+    "host.shutdownHookTimeoutMs": {
+      "default": "5000",
+      "unit": "ms",
+      "overflow": "per-hook timeout → escalation (`hook-timeout`)"
+    },
+    "host.shutdownTotalTimeoutMs": {
+      "default": "15000",
+      "unit": "ms",
+      "overflow": "forced exit degraded if exceeded"
+    },
+    "host.shutdownEscalationMs": {
+      "default": "5000",
+      "unit": "ms",
+      "overflow": "repeated signal shortens to this bound"
+    },
+    "profile.walSegmentMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "rotate WAL segment"
+    },
+    "profile.walMaxBytes": {
+      "default": "33554432",
+      "unit": "bytes",
+      "overflow": "`checkpoint`; if blocked `refuse:wal-limit-refused`"
+    },
+    "profile.groupCommitMaxTurns": {
+      "default": "64",
+      "unit": "turns",
+      "overflow": "flush group commit"
+    },
+    "profile.groupCommitMaxDelayMs": {
+      "default": "10",
+      "unit": "ms",
+      "overflow": "flush group commit"
+    },
+    "profile.commitLatencyP95MaxMs": {
+      "default": "250",
+      "unit": "ms",
+      "overflow": "benchmark/soak gate threshold (D-06/D-11); no correctness refusal"
+    },
+    "profile.checkpointIntervalTurns": {
+      "default": "1000",
+      "unit": "turns",
+      "overflow": "`checkpoint`"
+    },
+    "profile.checkpointIntervalMs": {
+      "default": "60000",
+      "unit": "ms",
+      "overflow": "`checkpoint`"
+    },
+    "profile.journalRetentionTurns": {
+      "default": "1000",
+      "unit": "turns",
+      "overflow": "truncate below retention after checkpoint"
+    },
+    "profile.journalRetentionBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "truncate below retention after checkpoint"
+    },
+    "profile.maxValueBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:value-not-admitted`"
+    },
+    "profile.maxKeyBytes": {
+      "default": "1024",
+      "unit": "bytes",
+      "overflow": "`refuse:path-refused`"
+    },
+    "profile.maxDepth": {
+      "default": "16",
+      "unit": "segments",
+      "overflow": "`refuse:path-refused`"
+    },
+    "fileAccess.maxEventBytes": {
+      "default": "4096",
+      "unit": "bytes",
+      "overflow": "`refuse:file-access-limit-refused`"
+    },
+    "fileAccess.logMaxEntries": {
+      "default": "10000",
+      "unit": "events",
+      "overflow": "`checkpoint`; if blocked `refuse:file-access-limit-refused`"
+    },
+    "fileAccess.logMaxBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "`checkpoint`; if blocked `refuse:file-access-limit-refused`"
+    },
+    "fileAccess.checkpointIntervalEvents": {
+      "default": "1000",
+      "unit": "events",
+      "overflow": "`checkpoint`"
+    },
+    "fileAccess.reconstructionPageEntries": {
+      "default": "500",
+      "unit": "entries",
+      "overflow": "paged reconstruction read"
+    },
+    "fileAccess.maxEventsPerModulePerSec": {
+      "default": "100",
+      "unit": "events",
+      "overflow": "`refuse:file-access-limit-refused`"
+    },
+    "fileAccess.maxEventsPerModuleBurst": {
+      "default": "200",
+      "unit": "events",
+      "overflow": "`refuse:file-access-limit-refused`"
+    },
+    "profile.maxWritesPerModulePerSec": {
+      "default": "50",
+      "unit": "turns",
+      "overflow": "`refuse:channel-rate-limited`/store guard"
+    },
+    "profile.maxWritesPerModuleBurst": {
+      "default": "100",
+      "unit": "turns",
+      "overflow": "`refuse:channel-rate-limited`/store guard"
+    },
+    "realmPersistence.maxBodyBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`persistence-unavailable` / mapped limit"
+    },
+    "realmPersistence.maxListingEntries": {
+      "default": "10000",
+      "unit": "entries",
+      "overflow": "`persistence-unavailable` / mapped limit"
+    },
+    "realmPersistence.maxKeyBytes": {
+      "default": "1024",
+      "unit": "bytes",
+      "overflow": "`persistence-schema-invalid`/`path-refused`"
+    },
+    "realmPersistence.maxDepth": {
+      "default": "16",
+      "unit": "segments",
+      "overflow": "`persistence-schema-invalid`/`path-refused`"
+    },
+    "moduleSystem.manifestMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`manifest-malformed`/`module-compile-failed`"
+    },
+    "moduleSystem.sourceMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`manifest-malformed`/`module-compile-failed`"
+    },
+    "moduleSystem.maxFrameBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`manifest-malformed`/`module-compile-failed`"
+    },
+    "moduleSystem.maxCapabilities": {
+      "default": "64",
+      "unit": "count",
+      "overflow": "admission refusal by name"
+    },
+    "moduleSystem.maxArtifactBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "admission refusal by name"
+    },
+    "moduleSystem.maxModules": {
+      "default": "128",
+      "unit": "count",
+      "overflow": "admission refusal by name"
+    },
+    "moduleSystem.onChangeDebounceMs": {
+      "default": "100",
+      "unit": "ms",
+      "overflow": "coalesce on-change artifact reload; partial/torn replace rejected fail-closed"
+    },
+    "menu.contributionsMaxPerModule": {
+      "default": "64",
+      "unit": "contributions",
+      "overflow": "`declaration-overstated`/`menu-item-refused`"
+    },
+    "menu.slotItemsMax": {
+      "default": "256",
+      "unit": "items",
+      "overflow": "`declaration-overstated`/`menu-item-refused`"
+    },
+    "render.contributionMaxBytes": {
+      "default": "262144",
+      "unit": "bytes",
+      "overflow": "`render-content-refused` (canonical; old `workspace.contributionMaxBytes` aliases here)"
+    },
+    "workspace.pointerCoalesceMaxUpdatesPerSec": {
+      "default": "60",
+      "unit": "updates",
+      "overflow": "coalesced temp updates; `view-commit-refused`"
+    },
+    "workspace.pointerCommitMaxBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "coalesced temp updates; `view-commit-refused`"
+    },
+    "packaging.preflightTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "preflight timeout/failure exit"
+    },
+    "packaging.preflightTerminationGraceMs": {
+      "default": "5000",
+      "unit": "ms",
+      "overflow": "preflight timeout/failure exit"
+    },
+    "packaging.buildConcurrency": {
+      "default": "1",
+      "unit": "count",
+      "overflow": "bounded build/temp/logs; deterministic refusal"
+    },
+    "packaging.batteryWaitMaxMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "bounded build/temp/logs; deterministic refusal"
+    },
+    "packaging.buildTempMaxBytes": {
+      "default": "1073741824",
+      "unit": "bytes",
+      "overflow": "bounded build/temp/logs; deterministic refusal"
+    },
+    "packaging.releaseLogMaxBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "bounded build/temp/logs; deterministic refusal"
+    },
+    "realmRuntime.wasmBootTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "boot refusal/fallback"
+    },
+    "realmRuntime.wasmBootMaxBytes": {
+      "default": "33554432",
+      "unit": "bytes",
+      "overflow": "boot refusal/fallback"
+    },
+    "realmRuntime.renderReadTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "bounded rendered reads/refusal"
+    },
+    "realmRuntime.renderedReadMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "bounded rendered reads/refusal"
+    },
+    "realmRuntime.markdownMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "bounded rendered reads/refusal"
+    },
+    "realmRuntime.nodeStateMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "bounded rendered reads/refusal"
+    },
+    "realmRuntime.targetsMaxEntries": {
+      "default": "10000",
+      "unit": "entries",
+      "overflow": "bounded rendered reads/refusal"
+    },
+    "realmRuntime.ssrTwinMaxBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "bounded snapshot/dispatch; named refusal"
+    },
+    "realmRuntime.snapshotMaxBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "bounded snapshot/dispatch; named refusal"
+    },
+    "realmRuntime.dispatchPayloadMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "bounded snapshot/dispatch; named refusal"
+    },
+    "realmRuntime.dispatchRetryMax": {
+      "default": "3",
+      "unit": "count",
+      "overflow": "bounded snapshot/dispatch; named refusal"
+    },
+    "realmRuntime.pointerCoalesceMs": {
+      "default": "16",
+      "unit": "ms",
+      "overflow": "coalescing/backpressure; prompt timeout/refusal"
+    },
+    "realmRuntime.keystrokeCoalesceMs": {
+      "default": "16",
+      "unit": "ms",
+      "overflow": "coalescing/backpressure; prompt timeout/refusal"
+    },
+    "realmRuntime.promptQueueMaxEntries": {
+      "default": "8",
+      "unit": "entries",
+      "overflow": "coalescing/backpressure; prompt timeout/refusal"
+    },
+    "realmRuntime.promptWaitMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "coalescing/backpressure; prompt timeout/refusal"
+    },
+    "records.storePayloadMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "bounds refusal"
+    },
+    "records.recordMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "bounds refusal"
+    },
+    "records.listingMaxEntries": {
+      "default": "10000",
+      "unit": "entries",
+      "overflow": "bounds refusal"
+    },
+    "records.listingMaxBytes": {
+      "default": "2097152",
+      "unit": "bytes",
+      "overflow": "bounds refusal"
+    },
+    "records.deliveryMaxPending": {
+      "default": "256",
+      "unit": "count",
+      "overflow": "bounded records/deliveries"
+    },
+    "records.deliveryMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "bounded records/deliveries"
+    },
+    "records.tabsMaxRows": {
+      "default": "512",
+      "unit": "count",
+      "overflow": "bounded records/deliveries"
+    },
+    "records.viewMaxPanes": {
+      "default": "256",
+      "unit": "count",
+      "overflow": "bounded records/deliveries"
+    },
+    "records.viewMaxZones": {
+      "default": "64",
+      "unit": "count",
+      "overflow": "bounded records/deliveries"
+    },
+    "records.tilesMaxNodes": {
+      "default": "2048",
+      "unit": "count",
+      "overflow": "bounded records/deliveries"
+    },
+    "branding.nameMaxBytes": {
+      "default": "128",
+      "unit": "bytes",
+      "overflow": "metadata refusal `browser-branding-metadata-refused`"
+    },
+    "branding.titleMaxBytes": {
+      "default": "256",
+      "unit": "bytes",
+      "overflow": "metadata refusal `browser-branding-metadata-refused`"
+    },
+    "branding.descriptionMaxBytes": {
+      "default": "512",
+      "unit": "bytes",
+      "overflow": "metadata refusal `browser-branding-metadata-refused`"
+    },
+    "branding.iconMaxBytes": {
+      "default": "524288",
+      "unit": "bytes",
+      "overflow": "metadata refusal `browser-branding-metadata-refused`"
+    },
+    "branding.manifestMaxBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "metadata refusal `browser-branding-metadata-refused`"
+    },
+    "moduleChannel.eventMaxPayloadBytes": {
+      "default": "16384",
+      "unit": "bytes",
+      "overflow": "`refuse:event-payload-refused`"
+    },
+    "moduleChannel.eventMaxDepth": {
+      "default": "16",
+      "unit": "depth",
+      "overflow": "`refuse:event-payload-refused`"
+    },
+    "moduleChannel.eventMaxStringBytes": {
+      "default": "4096",
+      "unit": "bytes",
+      "overflow": "`refuse:event-payload-refused`"
+    },
+    "moduleChannel.subscribersPerModule": {
+      "default": "128",
+      "unit": "subscribers",
+      "overflow": "`refuse:event-subscription-undeclared`"
+    },
+    "moduleChannel.listenersPerModule": {
+      "default": "128",
+      "unit": "listeners",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "moduleChannel.listenersPerEvent": {
+      "default": "64",
+      "unit": "listeners",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "moduleChannel.subscriptionsPerModule": {
+      "default": "128",
+      "unit": "subscriptions",
+      "overflow": "`refuse:event-subscription-undeclared`"
+    },
+    "moduleChannel.onDeliveryRingEntries": {
+      "default": "256",
+      "unit": "entries",
+      "overflow": "ring rotate/coalesce; required replies preserved"
+    },
+    "moduleChannel.onDeliveryPendingMax": {
+      "default": "128",
+      "unit": "deliveries",
+      "overflow": "`refuse:channel-busy`"
+    },
+    "moduleChannel.onDeliveryPendingMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:channel-busy`; canonical bytes cap for pending onDelivery payloads"
+    },
+    "moduleChannel.brokerJournalMaxRows": {
+      "default": "1000",
+      "unit": "rows",
+      "overflow": "bounded ring/over-cap named refusal"
+    },
+    "moduleChannel.brokerJournalMaxBytes": {
+      "default": "2097152",
+      "unit": "bytes",
+      "overflow": "bounded ring/over-cap named refusal"
+    },
+    "moduleChannel.moduleEventRatePerSec": {
+      "default": "50",
+      "unit": "events",
+      "overflow": "`refuse:channel-rate-limited` per module"
+    },
+    "moduleChannel.moduleEventBurst": {
+      "default": "100",
+      "unit": "events",
+      "overflow": "`refuse:channel-rate-limited` per module"
+    },
+    "moduleChannel.moduleDeliveryRatePerSec": {
+      "default": "200",
+      "unit": "deliveries",
+      "overflow": "coalesce/refuse per module"
+    },
+    "moduleChannel.moduleDeliveryBurst": {
+      "default": "400",
+      "unit": "deliveries",
+      "overflow": "coalesce/refuse per module"
+    },
+    "moduleChannel.moduleStoreTurnsPerSec": {
+      "default": "50",
+      "unit": "turns",
+      "overflow": "`refuse:channel-rate-limited` per module"
+    },
+    "moduleChannel.moduleStoreTurnBurst": {
+      "default": "100",
+      "unit": "turns",
+      "overflow": "`refuse:channel-rate-limited` per module"
+    },
+    "moduleChannel.storeTurnMaxActs": {
+      "default": "64",
+      "unit": "acts",
+      "overflow": "`refuse:channel-payload-invalid`"
+    },
+    "moduleChannel.storeTurnMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:channel-payload-invalid`"
+    },
+    "moduleChannel.idempotencyCacheEntries": {
+      "default": "1024",
+      "unit": "entries",
+      "overflow": "expire; `idempotency-evicted`/`idempotency-expired`"
+    },
+    "moduleChannel.idempotencyTtlMs": {
+      "default": "600000",
+      "unit": "ms",
+      "overflow": "expire; `idempotency-evicted`/`idempotency-expired`"
+    },
+    "moduleChannel.perSubscriberTimeoutMs": {
+      "default": "1000",
+      "unit": "ms",
+      "overflow": "slow subscriber detached/coalesced"
+    },
+    "moduleChannel.perSubscriberCooldownMs": {
+      "default": "50",
+      "unit": "ms",
+      "overflow": "slow subscriber detached/coalesced"
+    },
+    "moduleChannel.eventQueueMaxPerSubscriber": {
+      "default": "128",
+      "unit": "events",
+      "overflow": "coalesce/detach with named outcome"
+    },
+    "moduleChannel.storeChangedCoalesceWindowMs": {
+      "default": "50",
+      "unit": "ms",
+      "overflow": "coalesce dirty store-changed only"
+    },
+    "auth.verifyMaxConcurrent": {
+      "default": "16",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`/busy"
+    },
+    "auth.verificationQueueMax": {
+      "default": "64",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`/busy"
+    },
+    "auth.passwordKdfMaxConcurrent": {
+      "default": "4",
+      "unit": "requests",
+      "overflow": "queue/rate refuse"
+    },
+    "auth.tokenRowCap": {
+      "default": "1024",
+      "unit": "rows",
+      "overflow": "`refuse:token-lifetime-refused`/issue refused"
+    },
+    "auth.tokenIssueRatePerMinute": {
+      "default": "60",
+      "unit": "tokens",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "auth.loginMaxAttemptsPerWindow": {
+      "default": "10",
+      "unit": "attempts",
+      "overflow": "lockout named refusal"
+    },
+    "auth.loginWindowMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "lockout named refusal"
+    },
+    "auth.loginLockoutMs": {
+      "default": "60000",
+      "unit": "ms",
+      "overflow": "lockout named refusal"
+    },
+    "auth.setupMaxAttemptsPerBoot": {
+      "default": "5",
+      "unit": "attempts",
+      "overflow": "`setup-refused`"
+    },
+    "auth.sessionMaxActive": {
+      "default": "256",
+      "unit": "sessions",
+      "overflow": "`refuse:auth-required`/limit"
+    },
+    "auth.sessionMaxPerPrincipal": {
+      "default": "16",
+      "unit": "sessions",
+      "overflow": "`refuse:auth-required`/limit"
+    },
+    "auth.agentTokenMaxLifetimeMs": {
+      "default": "2592000000",
+      "unit": "ms",
+      "overflow": "issue refusal above max lifetime"
+    },
+    "auth.sessionIdleTtlMs": {
+      "default": "1800000",
+      "unit": "ms",
+      "overflow": "session expiry/re-auth required"
+    },
+    "auth.sessionAbsoluteTtlMs": {
+      "default": "86400000",
+      "unit": "ms",
+      "overflow": "session expiry/re-auth required"
+    },
+    "auth.reauthFreshnessMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "sensitive admin writes require fresh re-auth"
+    },
+    "auth.setupCodeTtlMs": {
+      "default": "600000",
+      "unit": "ms",
+      "overflow": "single-use expiring setup code (`setup-refused`)"
+    },
+    "auth.oidcStateTtlMs": {
+      "default": "600000",
+      "unit": "ms",
+      "overflow": "single-use OIDC state/nonce expiry"
+    },
+    "auth.oidcNonceTtlMs": {
+      "default": "600000",
+      "unit": "ms",
+      "overflow": "single-use OIDC state/nonce expiry"
+    },
+    "auth.bootstrapTicketTtlMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "join ticket expiry; `channel-bootstrap-ticket-expired`; override via shared table"
+    },
+    "auth.bootstrapTokenTtlMs": {
+      "default": "120000",
+      "unit": "ms",
+      "overflow": "bootstrap token expiry + `provident_bootstrap` cookie `Max-Age=floor(value/1000)`/Expires; `channel-bootstrap-token-expired`"
+    },
+    "auth.bootstrapOutstandingMax": {
+      "default": "1",
+      "unit": "outstanding bootstraps per browser session/cookie jar",
+      "overflow": "concurrent second `/bootstrap/join/consume` `tabs-prompt-busy`; no overwrite/clear"
+    },
+    "auth.bootstrapOrphanCleanupMs": {
+      "default": "600000",
+      "unit": "ms",
+      "overflow": "pending JoinAttempt/outbox/orphan reservation cleanup deadline; sweep on request/boot/interval; revoke/compensate/`tabs-join-failed`"
+    },
+    "auth.handoffCodeTtlMs": {
+      "default": "120000",
+      "unit": "ms",
+      "overflow": "D-17 `AuthHandoffCode` expiry"
+    },
+    "auth.preAuthStateTtlMs": {
+      "default": "600000",
+      "unit": "ms",
+      "overflow": "`AuthPreAuthState`/`provident_auth_state` expiry + cookie `Max-Age=floor(value/1000)`/Expires"
+    },
+    "auth.preAuthPendingMax": {
+      "default": "8",
+      "unit": "pending `AuthPreAuthState` records (global server cap across sessions/browsers)",
+      "overflow": "enforced on persisted pending AuthPreAuthState; one outstanding `provident_auth_state` flow per browser session/cookie jar (new `/auth/redirect` revokes/replaces prior pending state/cookie; old tab fails `unknown-credential`/`auth-required`); cap overflow evicts expired/refuses new `auth-required`"
+    },
+    "auth.preAuthPendingTotalMax": {
+      "default": "4096",
+      "unit": "durable `AuthPreAuthState` rows retained (active + terminal history pending sweep)",
+      "overflow": "bounded global anonymous-state storage; evict expired/terminal rows; refuse new `auth-required`"
+    },
+    "auth.bootstrapReservationTotalMax": {
+      "default": "4096",
+      "unit": "reservations total (reserved/ticket-consumed/token-active)",
+      "overflow": "sweep expired; refuse new reservation `tabs-prompt-busy`"
+    },
+    "auth.bootstrapStateStoreMaxBytes": {
+      "default": "16777216",
+      "unit": "bytes",
+      "overflow": "sweep/compact durable bootstrap/auth-pre-auth state; fail closed `tabs-join-failed`/`auth-required`"
+    },
+    "auth.bootstrapStateRecordMaxBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "per-record/field cap for any `bootstrap/` durable ticket/reservation/token/JoinAttempt/outcome/AuthPreAuthState/AuthHandoffCode/ResumeTicket record; overflow refused `tabs-join-failed`/`auth-required`"
+    },
+    "auth.bootstrapSweepIntervalMs": {
+      "default": "60000",
+      "unit": "ms",
+      "overflow": "periodic orphan-sweep cadence; boot/request/interval sweep uses expiry index; bounded `O(limit)`"
+    },
+    "auth.bootstrapSweepLimitMax": {
+      "default": "256",
+      "unit": "records",
+      "overflow": "max expiry-index records processed per sweep call; nextCursor returned for continuation; bounded work per request/boot/interval"
+    },
+    "auth.authHandoffIssueRatePerMinutePerIp": {
+      "default": "60",
+      "unit": "requests",
+      "overflow": "apply to `/auth/redirect`, `/bootstrap/join/consume`, `/auth/handoff/exchange`; overflow `channel-rate-limited`"
+    },
+    "auth.authHandoffIssueBurst": {
+      "default": "120",
+      "unit": "burst",
+      "overflow": "apply to `/auth/redirect`, `/bootstrap/join/consume`, `/auth/handoff/exchange`; overflow `channel-rate-limited`"
+    },
+    "tabs.resumeTicketTtlMs": {
+      "default": "120000",
+      "unit": "ms",
+      "overflow": "single-use `ResumeTicket` expiry; `channel-reload-ticket-expired`"
+    },
+    "auth.jwksFetchTimeoutMs": {
+      "default": "5000",
+      "unit": "ms",
+      "overflow": "bounded JWKS fetch/kid flood (`oidc-claim-refused`)"
+    },
+    "auth.jwksMaxBytes": {
+      "default": "524288",
+      "unit": "bytes",
+      "overflow": "bounded JWKS fetch/kid flood (`oidc-claim-refused`)"
+    },
+    "auth.jwksMaxKeys": {
+      "default": "64",
+      "unit": "keys",
+      "overflow": "bounded JWKS fetch/kid flood (`oidc-claim-refused`)"
+    },
+    "auth.clockSkewMaxMs": {
+      "default": "60000",
+      "unit": "ms",
+      "overflow": "bounded clock skew"
+    },
+    "auth.sessionsStoreMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "file-size caps/rotation refusal"
+    },
+    "auth.agentsStoreMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "file-size caps/rotation refusal"
+    },
+    "auth.auditStoreMaxBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "file-size caps/rotation refusal"
+    },
+    "auth.securityRecordStoreMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "file-size caps; `security-malformed`/`config-invalid`"
+    },
+    "auth.operatorSettingsStoreMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "file-size caps; `security-malformed`/`config-invalid`"
+    },
+    "auth.vaultStoreMaxBytes": {
+      "default": "16777216",
+      "unit": "bytes",
+      "overflow": "file-size caps; `vault-unavailable`/`security-malformed`/`config-invalid`"
+    },
+    "auth.securitySeedMaxBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "file-size caps; `vault-unavailable`/`security-malformed`/`config-invalid`"
+    },
+    "public.maxRequestBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:channel-payload-invalid`"
+    },
+    "public.maxResponseBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "bounded refusal/close"
+    },
+    "public.maxSlugBytes": {
+      "default": "128",
+      "unit": "bytes",
+      "overflow": "`refuse:public-slug-refused`"
+    },
+    "public.maxPathBytes": {
+      "default": "1024",
+      "unit": "bytes",
+      "overflow": "`refuse:path-refused`"
+    },
+    "public.maxPathDepth": {
+      "default": "16",
+      "unit": "segments",
+      "overflow": "`refuse:path-refused`"
+    },
+    "public.maxAssetBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-body-refused`"
+    },
+    "public.maxUnitBytes": {
+      "default": "67108864",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "public.maxAssetsPerUnit": {
+      "default": "512",
+      "unit": "assets",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "public.maxContentTypeBytes": {
+      "default": "128",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-type-refused`"
+    },
+    "public.maxRenderBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "`refuse:public-presentation-refused`"
+    },
+    "public.renderTimeoutMs": {
+      "default": "10000",
+      "unit": "ms",
+      "overflow": "`refuse:public-presentation-refused`"
+    },
+    "public.maxPresentationBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "`refuse:public-presentation-refused`"
+    },
+    "public.allowedHostsMax": {
+      "default": "64",
+      "unit": "hosts",
+      "overflow": "`refuse:host-origin-refused`"
+    },
+    "public.maxConcurrentRequests": {
+      "default": "128",
+      "unit": "requests",
+      "overflow": "`refuse:channel-busy`"
+    },
+    "public.requestsPerSecPerIp": {
+      "default": "100",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "public.rateBurst": {
+      "default": "200",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "public.assetCacheMaxAgeSec": {
+      "default": "86400",
+      "unit": "s",
+      "overflow": "policy: content-hashed assets immutable; HTML/projection no-store"
+    },
+    "guest.sessionTtlMs": {
+      "default": "3600000",
+      "unit": "ms",
+      "overflow": "`guest-session-expired`; guest cookie Max-Age=floor(guest.sessionTtlMs/1000)"
+    },
+    "guest.sessionIdleTtlMs": {
+      "default": "900000",
+      "unit": "ms",
+      "overflow": "`guest-session-expired`"
+    },
+    "guest.sessionRotationIntervalMs": {
+      "default": "900000",
+      "unit": "ms",
+      "overflow": "rotate token; old token `guest-session-invalid`"
+    },
+    "guest.sessionMaxActive": {
+      "default": "1024",
+      "unit": "sessions",
+      "overflow": "`refuse:guest-session-refused`"
+    },
+    "guest.sessionMaxPerIp": {
+      "default": "64",
+      "unit": "sessions",
+      "overflow": "`refuse:guest-session-refused`"
+    },
+    "guest.sessionOutstandingMax": {
+      "default": "1",
+      "unit": "session per cookie jar",
+      "overflow": "serialize; `refuse:guest-session-refused`"
+    },
+    "guest.sessionIssueRatePerMinutePerIp": {
+      "default": "60",
+      "unit": "requests/min",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "guest.sessionIssueBurst": {
+      "default": "120",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "guest.requestsPerSecPerSession": {
+      "default": "50",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "guest.rateBurst": {
+      "default": "100",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "guest.sessionStoreMaxBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "`refuse:guest-session-refused` / `storage-failed`"
+    },
+    "guest.sessionRecordMaxBytes": {
+      "default": "16384",
+      "unit": "bytes",
+      "overflow": "`refuse:guest-session-invalid`"
+    },
+    "guest.sweepIntervalMs": {
+      "default": "60000",
+      "unit": "ms",
+      "overflow": "sweep expired/revoked guest sessions"
+    },
+    "guest.sweepLimitMax": {
+      "default": "256",
+      "unit": "records",
+      "overflow": "bounded sweep continuation"
+    },
+    "tls.handshakeTimeoutMs": {
+      "default": "10000",
+      "unit": "ms",
+      "overflow": "close connection; `tls-certificate-unavailable`"
+    },
+    "tls.acmeOrderTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "`refuse:tls-acme-failed`"
+    },
+    "tls.acmeRenewBeforeDays": {
+      "default": "30",
+      "unit": "days",
+      "overflow": "trigger renewal; failure `tls-acme-failed`"
+    },
+    "tls.acmeOrdersPerHour": {
+      "default": "12",
+      "unit": "orders",
+      "overflow": "`refuse:tls-acme-failed`"
+    },
+    "tls.maxDomains": {
+      "default": "64",
+      "unit": "domains",
+      "overflow": "`refuse:tls-domain-conflict`"
+    },
+    "tls.maxCertificateBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "`refuse:tls-certificate-unavailable`"
+    },
+    "tls.maxPrivateKeyBytes": {
+      "default": "16384",
+      "unit": "bytes",
+      "overflow": "`refuse:tls-certificate-unavailable`"
+    },
+    "tls.hstsMaxAgeSec": {
+      "default": "31536000",
+      "unit": "s",
+      "overflow": "policy: HSTS max-age when TLS active"
+    },
+    "tls.trustedProxyMaxCidrs": {
+      "default": "64",
+      "unit": "entries",
+      "overflow": "`refuse:config-invalid`"
+    },
+    "tls.trustedProxyMaxHops": {
+      "default": "8",
+      "unit": "hops",
+      "overflow": "`refuse:trusted-proxy-refused`"
+    },
+    "tls.forwardedProtoHeaderMaxBytes": {
+      "default": "64",
+      "unit": "bytes",
+      "overflow": "`refuse:trusted-proxy-refused`"
+    },
+    "tls.configStoreMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:config-invalid`"
+    },
+    "tls.acmeAccountStoreMaxBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "`refuse:config-invalid`"
+    },
+    "bundle.maxBundleBytes": {
+      "default": "67108864",
+      "unit": "bytes",
+      "overflow": "`refuse:bundle-limit-refused`"
+    },
+    "bundle.maxManifestBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:bundle-malformed`"
+    },
+    "bundle.maxSignatureBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "`refuse:bundle-malformed`"
+    },
+    "bundle.maxArtifacts": {
+      "default": "256",
+      "unit": "artifacts",
+      "overflow": "`refuse:bundle-limit-refused`"
+    },
+    "bundle.maxFiles": {
+      "default": "4096",
+      "unit": "files",
+      "overflow": "`refuse:bundle-limit-refused`"
+    },
+    "bundle.maxPathBytes": {
+      "default": "1024",
+      "unit": "bytes",
+      "overflow": "`refuse:path-refused`"
+    },
+    "bundle.maxPathDepth": {
+      "default": "16",
+      "unit": "segments",
+      "overflow": "`refuse:path-refused`"
+    },
+    "bundle.maxAppNamespaceBytes": {
+      "default": "128",
+      "unit": "bytes",
+      "overflow": "`refuse:bundle-namespace-refused`"
+    },
+    "bundle.maxPublisherKeys": {
+      "default": "256",
+      "unit": "keys",
+      "overflow": "`refuse:config-invalid` / `bundle-publisher-untrusted`"
+    },
+    "bundle.maxTrustRecords": {
+      "default": "256",
+      "unit": "records",
+      "overflow": "`refuse:config-invalid`"
+    },
+    "bundle.trustStoreMaxBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:config-invalid`"
+    },
+    "bundle.verifyTimeoutMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "`refuse:bundle-install-refused`"
+    },
+    "bundle.installRatePerMinute": {
+      "default": "10",
+      "unit": "installs",
+      "overflow": "`refuse:bundle-install-refused`"
+    },
+    "bridge.connectTimeoutMs": {
+      "default": "15000",
+      "unit": "ms",
+      "overflow": "`refuse:bridge-connect-failed`"
+    },
+    "bridge.handshakeTimeoutMs": {
+      "default": "10000",
+      "unit": "ms",
+      "overflow": "`refuse:bridge-auth-failed`"
+    },
+    "bridge.keepaliveIntervalMs": {
+      "default": "30000",
+      "unit": "ms",
+      "overflow": "missed keepalive -> `bridge-connect-failed`"
+    },
+    "bridge.keepaliveTimeoutMs": {
+      "default": "90000",
+      "unit": "ms",
+      "overflow": "`refuse:bridge-connect-failed`"
+    },
+    "bridge.reconnectBackoffMinMs": {
+      "default": "1000",
+      "unit": "ms",
+      "overflow": "backoff floor"
+    },
+    "bridge.reconnectBackoffMaxMs": {
+      "default": "60000",
+      "unit": "ms",
+      "overflow": "backoff ceiling"
+    },
+    "bridge.reconnectJitterRatio": {
+      "default": "0.2",
+      "unit": "ratio",
+      "overflow": "jitter"
+    },
+    "bridge.reconnectMaxAttempts": {
+      "default": "10",
+      "unit": "attempts",
+      "overflow": "state `failed`"
+    },
+    "bridge.maxTargets": {
+      "default": "16",
+      "unit": "targets",
+      "overflow": "`refuse:bridge-target-invalid`"
+    },
+    "bridge.maxMessageBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:bridge-connect-failed` / close"
+    },
+    "bridge.maxQueuedFrames": {
+      "default": "256",
+      "unit": "frames",
+      "overflow": "close/backpressure"
+    },
+    "bridge.maxStaticAddressBytes": {
+      "default": "512",
+      "unit": "bytes",
+      "overflow": "`refuse:bridge-static-address-unavailable`"
+    },
+    "bridge.certRefreshIntervalMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "reload vault cert refs; failure `bridge-auth-failed`"
+    },
+    "admin.maxRoutes": {
+      "default": "64",
+      "unit": "routes",
+      "overflow": "`refuse:admin-route-collision`"
+    },
+    "admin.maxPanels": {
+      "default": "64",
+      "unit": "panels",
+      "overflow": "`refuse:admin-panel-invalid`"
+    },
+    "admin.maxRoutesPerModule": {
+      "default": "16",
+      "unit": "routes",
+      "overflow": "`refuse:admin-route-collision`"
+    },
+    "admin.maxPanelsPerModule": {
+      "default": "8",
+      "unit": "panels",
+      "overflow": "`refuse:admin-panel-invalid`"
+    },
+    "admin.routeMaxPathBytes": {
+      "default": "256",
+      "unit": "bytes",
+      "overflow": "`refuse:admin-route-invalid` / `path-refused`"
+    },
+    "admin.routeMaxMethods": {
+      "default": "8",
+      "unit": "methods",
+      "overflow": "`refuse:admin-route-invalid`"
+    },
+    "admin.panelMaxBytes": {
+      "default": "262144",
+      "unit": "bytes",
+      "overflow": "`refuse:admin-panel-invalid`"
+    },
+    "admin.panelRegistrationMaxBytes": {
+      "default": "65536",
+      "unit": "bytes",
+      "overflow": "`refuse:admin-panel-invalid`"
+    },
+    "admin.panelRenderTimeoutMs": {
+      "default": "5000",
+      "unit": "ms",
+      "overflow": "`refuse:panel-unreachable` / `admin-panel-invalid`"
+    },
+    "admin.routeRatePerMinute": {
+      "default": "120",
+      "unit": "requests",
+      "overflow": "`refuse:channel-rate-limited`"
+    },
+    "admin.panelMaxSections": {
+      "default": "64",
+      "unit": "sections",
+      "overflow": "`refuse:admin-panel-invalid`"
+    },
+    "contentStore.maxAssetBytes": {
+      "default": "4194304",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-body-refused`"
+    },
+    "contentStore.maxUnitBytes": {
+      "default": "67108864",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.maxAssetsPerUnit": {
+      "default": "512",
+      "unit": "assets",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.maxHostedUnits": {
+      "default": "10000",
+      "unit": "units",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.maxPathBytes": {
+      "default": "1024",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-path-refused`"
+    },
+    "contentStore.maxPathDepth": {
+      "default": "16",
+      "unit": "segments",
+      "overflow": "`refuse:content-store-path-refused`"
+    },
+    "contentStore.maxSegmentBytes": {
+      "default": "255",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-path-refused`"
+    },
+    "contentStore.maxListingEntries": {
+      "default": "10000",
+      "unit": "entries",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.maxListingBytes": {
+      "default": "2097152",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.maxContentTypeBytes": {
+      "default": "128",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-type-refused`"
+    },
+    "contentStore.maxUnitMetadataBytes": {
+      "default": "1048576",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.writeRatePerSec": {
+      "default": "50",
+      "unit": "writes",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.writeBurst": {
+      "default": "100",
+      "unit": "writes",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.globalTempMaxBytes": {
+      "default": "16777216",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.perUnitTempMaxBytes": {
+      "default": "8388608",
+      "unit": "bytes",
+      "overflow": "`refuse:content-store-limit-refused`"
+    },
+    "contentStore.quotaPolicy": {
+      "default": "none-monitored",
+      "unit": "policy",
+      "overflow": "policy: no per-root quota; disk policy + monitoring"
+    },
+    "contentStore.usageReportIntervalMs": {
+      "default": "300000",
+      "unit": "ms",
+      "overflow": "status/metrics usage sample"
+    },
+    "contentStore.usageAlertBytes": {
+      "default": "1073741824",
+      "unit": "bytes",
+      "overflow": "alert/status metric"
+    },
+    "contentStore.freeSpaceReserveBytes": {
+      "default": "268435456",
+      "unit": "bytes",
+      "overflow": "reserve; ENOSPC mapped named refusal/alert"
+    },
+    "contentStore.optionalQuotaBytes": {
+      "default": "0",
+      "unit": "bytes",
+      "overflow": "0 = disabled default; deployment opt-in"
+    }
+  },
+  "aliases": [
+    "channel.dialogue.maxTransferBytes",
+    "channel.dialogueGrantTtlMs",
+    "channel.dialogueTransferChunkBytes",
+    "channel.floorStreamsMaxConcurrent",
+    "channel.idempotencyCacheEntries",
+    "channel.maxPendingSyncParticipantsPerSession",
+    "channel.persistenceMaxBodyBytes",
+    "channel.persistenceMaxListingEntries",
+    "channel.pollWaitersMaxPerSession",
+    "channel.queue.maxBytesPerTab",
+    "channel.queue.maxItemsPerTab",
+    "channel.rateBurstPerPrincipal",
+    "channel.replayMaxBytes",
+    "channel.replayMaxEntries",
+    "channel.rest.maxBodyBytes",
+    "channel.rpcDefaultTimeoutMs",
+    "channel.rpcResultCacheBytesSession",
+    "channel.rpcResultCacheEntries",
+    "channel.ws.maxFrameBytes",
+    "channel.ws.maxMessageBytes",
+    "channel.wsMaxConnectionsPerHost",
+    "channel.wsNonceMaxAgeMs",
+    "journal.floorBodyCacheGlobalMaxBytes",
+    "journal.maxModuleEventBytes",
+    "journal.maxModuleEventDepth",
+    "journal.maxModuleFileAccessPerSec",
+    "journal.maxModuleRateBurst",
+    "journal.maxModuleRatePerSec",
+    "moduleChannel.brokerBytesMax",
+    "moduleChannel.brokerRowsMax",
+    "moduleChannel.eventPayloadMaxBytes",
+    "moduleChannel.eventPayloadMaxDepth",
+    "moduleChannel.eventStringMaxBytes",
+    "moduleChannel.onDeliveryPendingBytes",
+    "moduleChannel.perModuleDeliveryRatePerSec",
+    "moduleChannel.perModuleEventRatePerSec",
+    "moduleChannel.perModuleIdempotencyEntries",
+    "moduleChannel.storeChangedCoalesceMs",
+    "moduleChannel.subscriberCooldownMs",
+    "moduleChannel.subscriberTimeoutMs",
+    "pending.maxControlRecords",
+    "service.envMaxBytes",
+    "service.envMaxCount",
+    "service.lifecycleArgMaxBytes",
+    "service.perModuleRequestRateBurst",
+    "service.perModuleRequestRatePerSec",
+    "workspace.contributionMaxBytes"
+  ]
+}

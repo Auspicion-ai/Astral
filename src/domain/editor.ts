@@ -6,14 +6,16 @@
  * machine and idempotency. It is standalone (D2); its output is pushed through
  * the existing push ingestion.
  */
-import { createHash } from 'node:crypto';
 import { HostedUnitStore } from './store';
+import { canonicalStringify, hashGraph } from './hash';
 import {
   ProvidentGraph,
   PushResult,
   SUPPORTED_SCHEMA_VERSION,
   UnitNotFoundError,
 } from './types';
+
+export { canonicalStringify, hashGraph };
 
 /** Options for a single `editGraph` call. */
 export interface EditGraphOptions {
@@ -72,31 +74,4 @@ export class GraphEditor {
   }
 }
 
-/**
- * A deterministic content hash over the graph (idempotency key, §5.2).
- *
- * Uses SHA-256 over a canonical serialization (object keys sorted recursively)
- * so that semantically-equal graphs hash identically regardless of key order,
- * and the hash is collision-resistant (a custom 32-bit hash would risk false
- * idempotency no-ops → silent content loss).
- */
-export function hashGraph(graph: ProvidentGraph): string {
-  return createHash('sha256').update(canonicalStringify(graph)).digest('hex');
-}
 
-/** Canonical JSON serialization with recursively sorted object keys. */
-function canonicalStringify(value: unknown): string {
-  if (value === null || typeof value !== 'object') {
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) {
-    return '[' + value.map(canonicalStringify).join(',') + ']';
-  }
-  const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj).sort();
-  return (
-    '{' +
-    keys.map((k) => JSON.stringify(k) + ':' + canonicalStringify(obj[k])).join(',') +
-    '}'
-  );
-}

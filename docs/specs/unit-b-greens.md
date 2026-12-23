@@ -1,5 +1,7 @@
 # Unit B — Authoring + Assets + Site: Green-Scenario Artifact
 
+> **HISTORICAL — pre-ruling (2026-09-01) evidence.** This artifact covers the old Units A–D contract and is retained for provenance only; see  and  for the revised Units E–K contract.
+
 - **Author:** Blind-test writer (Unit B — Authoring + assets + site).
 - **Authority:** `docs/specs/astral-mvp-design.md` (§5.5 in-app editor, §5.6
   static-asset store, §5.7 site home + navigation, §5.4.1 HTTP surface, §7.4 XSS,

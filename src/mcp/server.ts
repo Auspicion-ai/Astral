@@ -27,6 +27,7 @@
  */
 import { AssetStore } from '../domain/assets';
 import { GraphEditor, hashGraph } from '../domain/editor';
+import { ScopedCredentialVerifier, ScopedCredential } from '../reference/credentials';
 import {
   GUI_ONLY_SECURITY_CONFIG_TOOLS,
   MCP_PUBLIC_SERVING_TOOLS,
@@ -100,6 +101,8 @@ export interface AstralMcpServerOptions {
   publicStore?: PublicStore;
   graphEditor?: GraphEditor;
   authToken?: string;
+  authorizedCredentials?: ScopedCredential[];
+  credentialVerifier?: ScopedCredentialVerifier;
 }
 
 /** The MCP server wrapping the domain stores (§5.9). */
@@ -185,15 +188,21 @@ export class AstralMcpServer {
     // missing `graph` arg yields a typed `MalformedGraphError`, not a raw
     // `TypeError` from `hashGraph(undefined)`.
     assertGraphObject(args.graph);
+    const graph = args.graph as ProvidentGraph;
+    const contentHash =
+      args.content_hash !== undefined
+        ? (args.content_hash as string)
+        : hashGraph(graph);
     const req: PushRequest = {
       schemaVersion: (args.schema_version as string) ?? 'provident-graph/1',
       unitId: args.unit_id as string,
-      graph: args.graph as ProvidentGraph,
+      graph,
       state: (args.state as 'PUBLISHED' | 'DRAFT') ?? 'DRAFT',
-      contentHash: hashGraph(args.graph as ProvidentGraph),
+      contentHash,
       revision: args.revision as number,
       slug: args.slug as string | undefined,
       title: args.title as string | undefined,
+      visibility: args.visibility as 'public' | 'authenticated' | undefined,
       sourceTool: args.source_tool as string,
       authToken: this.authToken,
     };
@@ -264,6 +273,8 @@ const TOOL_ARG_SPECS: Record<string, Record<string, ArgSpec>> = {
     revision: { required: true, type: 'number' },
     source_tool: { required: true, type: 'string' },
     title: { type: 'string' },
+    content_hash: { type: 'string' },
+    state: { type: 'string' },
   },
   // asset_path/content are presence-required only: the asset store already
   // validates their types and throws a typed `InvalidAssetError` (pinned by

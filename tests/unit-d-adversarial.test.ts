@@ -54,7 +54,7 @@ function seedUnit(store: HostedUnitStore, overrides: Record<string, unknown> = {
     unitId: 'seed-1',
     graph: makeGraph(),
     state: 'DRAFT',
-    contentHash: 'seed-hash',
+
     revision: 1,
     sourceTool: 'astrographer',
     authToken: AUTH_TOKEN,

@@ -1,5 +1,7 @@
 # Unit D — MCP Surface: Green-Scenario Artifact
 
+> **HISTORICAL — pre-ruling (2026-09-01) evidence.** This artifact covers the old Units A–D contract and is retained for provenance only; see  and  for the revised Units E–K contract.
+
 - **Author:** Blind-test writer (Unit D — MCP surface).
 - **Authority:** `docs/specs/astral-mvp-design.md` (§5.9 MCP surface / the 13
   provisional tools + the 3 GUI-only carve-outs, §5.4.1 HTTP surface, §7.1–§7.3,

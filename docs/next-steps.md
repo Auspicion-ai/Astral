@@ -8,6 +8,13 @@ Historical pass records are archived in the gitignored `archive/` dir.
 
 ## CURRENT WORK / handover-state
 
+**Astral–Firmament stack rulings revision — GATES PASSED WITH RESHAPES, Units E–J IN PROGRESS (2026-12-23).**
+- **Proposal review:** `docs/specs/astral-firmament-revision-review.md` — role_validity VALID WITH RESHAPES, role_critique directionally sound/not derivable, role_architecture_review PASS WITH REQUIRED CLARIFICATIONS (reference-adapter strategy `AST-IMPL-REFERENCE-ADAPTERS`), role_change_analysis recorded below.
+- **Spec gate:** `docs/specs/astral.md` and `docs/specs/astral-mvp-design.md` reconciled (AR-01…AR-11), restored GAP pins, unified 15-tool provisional MCP table, tool-unknown carve-out, push precedence/hash verification, visibility, public host isolation, reserved namespaces, hybrid TLS/status shapes; `docs/specs/firmament.md` reference copy added; unit contracts in `docs/specs/astral-revision-unit-contracts.md`.
+- **Units:** S (docs gate) done; E (foundation reference layer + push), F (surface split/reserved/hybrid TLS/operator panes), G (viewers/guest/visibility/presentation), H (binary content store/provider port), I (bridge/bundle/projection), J (MCP surface/exposure metadata/operator panes), K (integration/greens/docs/trackers) — per-unit red→green→adversarial→greens under RCA-5.
+- **Open/deferred:** offline fallback cache (phase 1 deferred; later option 1); E2E encrypted-session key lifecycle (`firmament.md` §7.4), NAT/mTLS enrollment/lifecycle (§7.3); viewer-scoped realm layout speculative; MCP surface provisional until Unit J finalizes the revised provisional set.
+- **Cross-project:** never patch Provident-Node/Firmament from Astral; foundation gaps GAP-11…20 recorded in `docs/defects.md`/`docs/HANDOFF.md`.
+
 **Unit D — MCP surface is DONE (2026-09-01).** The provisional MCP surface (§5.9)
 is implemented and green: **298 tests pass** (Unit A 78 + Unit B 84 + Unit C 44 +
 Unit D 92), typecheck clean, build clean. The adversarial pass fixed 6 host
@@ -22,11 +29,11 @@ battery 29 + Unit B battery 18 + Unit C battery 17). The MCP-SURFACE-DEFERRED
 decision is now resolved. The documentation-review pass is recorded in
 `archive/reviews/2026-09-01-unit-d-doc-review.md`. The validation trio is green.
 
-**The project is COMPLETE — all 4 units (A–D) are DONE.** A fresh agent should
-read `docs/HANDOVER.md` first (the project handover / update doc). No further
-implementation units remain; the active trackers (`docs/next-steps.md`,
-`docs/pending.md`, `docs/defects.md`, `docs/decisions.md`) reflect the final
-state.
+**Pre-ruling baseline note (2026-09-01):** Units A–D (old contract) are DONE;
+their artifacts (`docs/specs/unit-a…d-greens.md`) are retained as historical
+pre-ruling evidence. The revised-scope units E–K above are the current work
+queue. A fresh agent should read `docs/HANDOVER.md` first (amended banner) and
+`docs/specs/astral-firmament-revision-review.md`.
 
 ## The implementation units (RCA-5 — delegate PER UNIT)
 

@@ -80,7 +80,7 @@ describe('H1 — serving path applies sanitizer + SSRF scan (§7.4/§7.5)', () =
         unitId: 'u1',
         slug: 'about',
         state: 'PUBLISHED',
-        contentHash: 'h1',
+
         revision: 1,
         graph: {
           nodes: [{ id: 'n1', type: 'text', content: '<script>alert(1)</script>' }],
@@ -107,7 +107,7 @@ describe('H1 — serving path applies sanitizer + SSRF scan (§7.4/§7.5)', () =
         unitId: 'u1',
         slug: 'about',
         state: 'PUBLISHED',
-        contentHash: 'h1',
+
         revision: 1,
         graph: {
           nodes: [{ id: 'n1', type: 'text', content: '<img src="http://169.254.169.254/">' }],

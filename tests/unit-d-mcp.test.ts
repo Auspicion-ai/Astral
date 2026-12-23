@@ -105,7 +105,7 @@ function seedUnit(store: HostedUnitStore, overrides: Record<string, unknown> = {
     unitId: 'seed-1',
     graph: makeGraph(),
     state: 'DRAFT',
-    contentHash: 'seed-hash',
+
     revision: 1,
     sourceTool: 'astrographer',
     authToken: AUTH_TOKEN,
@@ -155,7 +155,7 @@ describe('AstralMcpServer — astral_list_units (§5.3)', () => {
       unitId: 'b',
       graph: makeGraph(),
       state: 'DRAFT',
-      contentHash: 'h-b',
+
       revision: 2,
       sourceTool: 'astrographer',
       authToken: AUTH_TOKEN,
@@ -165,7 +165,7 @@ describe('AstralMcpServer — astral_list_units (§5.3)', () => {
       unitId: 'a',
       graph: makeGraph(),
       state: 'DRAFT',
-      contentHash: 'h-a',
+
       revision: 2,
       sourceTool: 'astrographer',
       authToken: AUTH_TOKEN,
@@ -175,7 +175,7 @@ describe('AstralMcpServer — astral_list_units (§5.3)', () => {
       unitId: 'c',
       graph: makeGraph(),
       state: 'DRAFT',
-      contentHash: 'h-c',
+
       revision: 1,
       sourceTool: 'astrographer',
       authToken: AUTH_TOKEN,

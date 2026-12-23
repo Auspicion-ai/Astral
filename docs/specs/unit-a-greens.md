@@ -1,5 +1,7 @@
 # Unit A — Core Webhost: Green-Scenario Artifact
 
+> **HISTORICAL — pre-ruling (2026-09-01) evidence.** This artifact covers the old Units A–D contract and is retained for provenance only; see  and  for the revised Units E–K contract.
+
 - **Author:** Blind-test writer (Unit A — Core webhost).
 - **Authority:** `docs/specs/astral-mvp-design.md` (§5.1–§5.4, §7.1–§7.3, §7.7, §7.9–§7.13), `docs/specs/astral.md` (§4.1–§4.3, §6.x), `docs/decisions.md` (GRAPH-PUSH-FORMAT).
 - **Method:** scenarios derived from the DOCUMENTATION ONLY. The live module (`dist/server/index.js`, exported `createAstralServer`) is imported and exercised over HTTP. No `src/` was read to author these scenarios.
