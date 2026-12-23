@@ -37,10 +37,10 @@ describe('MCP protocol — handleMcpRequest', () => {
     });
   });
 
-  it('tools/list returns exactly the 13 tools with input schemas', () => {
+  it('tools/list returns exactly the 15 revised tools with input schemas', () => {
     const res = call(makeMcp(), 'tools/list');
     const tools = (res?.result as { tools: { name: string; inputSchema: unknown }[] }).tools;
-    expect(tools).toHaveLength(13);
+    expect(tools).toHaveLength(15);
     const names = tools.map((t) => t.name);
     expect(names).toContain('astral_list_units');
     expect(names).toContain('astral_get_public_status');
@@ -48,6 +48,7 @@ describe('MCP protocol — handleMcpRequest', () => {
     expect(names).not.toContain('astral_set_custom_domain');
     expect(names).not.toContain('astral_configure_tls');
     expect(names).not.toContain('astral_configure_bridge');
+    expect(names).not.toContain('astral_edit_graph');
     // Every tool has an input schema.
     for (const t of tools) {
       expect(t.inputSchema).toBeTypeOf('object');
@@ -62,11 +63,11 @@ describe('MCP protocol — handleMcpRequest', () => {
     expect(JSON.parse(content[0].text)).toEqual([]);
   });
 
-  it('tools/call on a security-config tool returns isError "not available via MCP"', () => {
+  it('tools/call on a security-config tool returns the same JSON-RPC unknown-tool error', () => {
     const res = call(makeMcp(), 'tools/call', { name: 'astral_set_custom_domain', arguments: {} });
-    const result = res?.result as { content: { text: string }[]; isError: boolean };
-    expect(result.isError).toBe(true);
-    expect(result.content[0].text).toMatch(/not available via MCP/i);
+    expect(res?.result).toBeUndefined();
+    expect(res?.error?.code).toBe(-32602);
+    expect(res?.error?.message).toMatch(/unknown tool/i);
   });
 
   it('tools/call on an unknown tool returns a JSON-RPC error', () => {
@@ -133,7 +134,7 @@ describe('MCP protocol — POST /mcp HTTP endpoint', () => {
       );
       expect(res.status).toBe(200);
       const tools = (res.body as { result: { tools: unknown[] } }).result.tools;
-      expect(tools).toHaveLength(13);
+      expect(tools).toHaveLength(15);
     } finally {
       server.close();
     }

@@ -4,7 +4,7 @@ import { AddressInfo } from 'node:net';
 import {
   AstralMcpServer,
   McpArgumentError,
-  McpToolNotAvailableError,
+  UnknownMcpToolError,
 } from '../src/mcp/server';
 import {
   GUI_ONLY_SECURITY_CONFIG_TOOLS,
@@ -137,10 +137,10 @@ describe('H1 — omitted graph arg throws MalformedGraphError (§7.12)', () => {
     ).toThrow(MalformedGraphError);
   });
 
-  it('astral_edit_graph with no graph arg throws MalformedGraphError', () => {
+  it('astral_edit_graph is removed and throws non-enumerating tool-unknown', () => {
     const mcp = makeMcp();
     expect(() => mcp.callTool('astral_edit_graph', { unit_id: 'edited-1' })).toThrow(
-      MalformedGraphError,
+      UnknownMcpToolError,
     );
   });
 
@@ -317,10 +317,10 @@ describe('H5 — MCP tool set derived from the single source (§7.8)', () => {
     }
   });
 
-  it('rejects every GUI_ONLY_SECURITY_CONFIG_TOOLS tool via MCP', () => {
+  it('rejects every GUI_ONLY_SECURITY_CONFIG_TOOLS tool via non-enumerating tool-unknown', () => {
     const mcp = makeMcp();
     for (const t of GUI_ONLY_SECURITY_CONFIG_TOOLS) {
-      expect(() => mcp.callTool(t, {})).toThrow(McpToolNotAvailableError);
+      expect(() => mcp.callTool(t, {})).toThrow(UnknownMcpToolError);
     }
   });
 });

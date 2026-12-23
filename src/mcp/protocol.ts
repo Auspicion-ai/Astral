@@ -1,18 +1,19 @@
 /**
  * Astral — MCP protocol bridge (JSON-RPC 2.0 over streamable-http).
  *
- * Exposes the `AstralMcpServer` (the 13 §5.9 tools) as a standard Model
- * Context Protocol server so an MCP client (e.g. the DeepSeek Harness
+ * Exposes the `AstralMcpServer` (the revised 15-tool §5.9 surface) as a
+ * standard Model Context Protocol server so an MCP client (e.g. the DeepSeek Harness
  * `dsh-mcp-client`) can connect and register the tools as native tools.
  *
  * Implements the minimal MCP surface the harness needs:
  *   - `initialize`            → protocol version + capabilities + serverInfo
  *   - `notifications/initialized` → no response (notification)
- *   - `tools/list`            → the 13 tools with JSON-Schema input schemas
+ *   - `tools/list`            → the exposed tools with JSON-Schema input schemas
  *   - `tools/call`            → invoke a tool, return an MCP text content block
  *
- * The 3 GUI-only security-config carve-outs (§7.8) are NOT listed by
- * `tools/list` and fail with an `isError` result on `tools/call`.
+ * Non-exposed GUI-only security-config tools are omitted by `tools/list` and
+ * direct calls return the same non-enumerating `tool-unknown` JSON-RPC error
+ * as an unknown tool.
  */
 import { AstralMcpServer, McpToolNotAvailableError, UnknownMcpToolError } from './server';
 
@@ -82,13 +83,7 @@ export function handleMcpRequest(
         return respondError(message.id, -32601, `Method not found: ${method}`);
     }
   } catch (err) {
-    if (err instanceof McpToolNotAvailableError) {
-      return respond(message.id, {
-        content: [{ type: 'text', text: 'not available via MCP' }],
-        isError: true,
-      });
-    }
-    if (err instanceof UnknownMcpToolError) {
+    if (err instanceof UnknownMcpToolError || err instanceof McpToolNotAvailableError) {
       return respondError(message.id, -32602, 'Unknown tool');
     }
     return respond(message.id, {
@@ -117,24 +112,26 @@ function respondError(id: string | number, code: number, message: string): JsonR
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
-/** Human-readable descriptions for the 13 tools (§5.9). */
+/** Human-readable descriptions for the exposed tools (§5.9/§4.5). */
 const TOOL_DESCRIPTIONS: Record<string, string> = {
   astral_list_units: 'List all hosted units (non-DELETED), ordered by revision.',
   astral_get_unit: 'Get a single hosted unit by unit id.',
   astral_publish_unit: 'Publish a DRAFT or UNPUBLISHED unit.',
   astral_unpublish_unit: 'Unpublish a PUBLISHED unit.',
   astral_delete_unit: 'Delete a unit (transition to DELETED).',
-  astral_update_metadata: "Update a unit's slug/title.",
+  astral_update_metadata: "Update a unit's slug/title/visibility.",
+  astral_set_public_presentation: 'Set a unit public presentation configuration.',
+  astral_get_public_presentation: 'Get a unit public presentation configuration.',
   astral_push_graph: 'Push a Provident graph through the provident-graph/1 ingestion.',
   astral_upload_asset: 'Upload a static asset under a unit.',
   astral_list_assets: 'List the assets uploaded under a unit.',
   astral_set_site_config: 'Set the site-level home/nav config.',
   astral_get_site_config: 'Get the site-level home/nav config.',
-  astral_edit_graph: 'Author a graph into a unit via the in-app editor.',
   astral_get_public_status: 'Get the read-only public-serving status (domain + TLS).',
+  astral_bridge_status: 'Get the read-only Firmament bridge status.',
 };
 
-/** JSON-Schema input schemas for the 13 tools (§5.9 signatures). */
+/** JSON-Schema input schemas for the exposed tools (§5.9 signatures). */
 const TOOL_SCHEMAS: Record<string, Record<string, unknown>> = {
   astral_list_units: { type: 'object', properties: {}, additionalProperties: false },
   astral_get_unit: {
@@ -167,7 +164,23 @@ const TOOL_SCHEMAS: Record<string, Record<string, unknown>> = {
       unit_id: { type: 'string' },
       slug: { type: 'string' },
       title: { type: 'string' },
+      visibility: { type: 'string', enum: ['public', 'authenticated'] },
     },
+    required: ['unit_id'],
+    additionalProperties: false,
+  },
+  astral_set_public_presentation: {
+    type: 'object',
+    properties: {
+      unit_id: { type: 'string' },
+      presentation: { type: 'object' },
+    },
+    required: ['unit_id', 'presentation'],
+    additionalProperties: false,
+  },
+  astral_get_public_presentation: {
+    type: 'object',
+    properties: { unit_id: { type: 'string' } },
     required: ['unit_id'],
     additionalProperties: false,
   },
@@ -178,8 +191,11 @@ const TOOL_SCHEMAS: Record<string, Record<string, unknown>> = {
       unit_id: { type: 'string' },
       graph: { type: 'object' },
       revision: { type: 'number' },
+      state: { type: 'string', enum: ['PUBLISHED', 'DRAFT'] },
+      content_hash: { type: 'string' },
       slug: { type: 'string' },
       title: { type: 'string' },
+      visibility: { type: 'string', enum: ['public', 'authenticated'] },
       source_tool: { type: 'string' },
     },
     required: ['unit_id', 'graph', 'revision', 'source_tool'],
@@ -209,17 +225,10 @@ const TOOL_SCHEMAS: Record<string, Record<string, unknown>> = {
     additionalProperties: false,
   },
   astral_get_site_config: { type: 'object', properties: {}, additionalProperties: false },
-  astral_edit_graph: {
+  astral_get_public_status: { type: 'object', properties: {}, additionalProperties: false },
+  astral_bridge_status: {
     type: 'object',
-    properties: {
-      unit_id: { type: 'string' },
-      graph: { type: 'object' },
-      slug: { type: 'string' },
-      title: { type: 'string' },
-      state: { type: 'string', enum: ['PUBLISHED', 'DRAFT'] },
-    },
-    required: ['unit_id', 'graph'],
+    properties: { target: { type: 'object' } },
     additionalProperties: false,
   },
-  astral_get_public_status: { type: 'object', properties: {}, additionalProperties: false },
 };

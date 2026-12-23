@@ -1,46 +1,59 @@
 /**
- * Astral — Unit B static-asset store (§5.6).
+ * Astral — Unit B/H static-asset store (§5.6, Unit H / D-37 reference adapter).
  *
- * Assets (images/CSS/JS) are stored under each unit's slug and served at
- * `GET /<slug>/<asset-path>` for PUBLISHED units. Asset identity = the unit's
- * slug + a path within that unit's asset namespace. Upload/list are management
- * operations; serving is public and PUBLISHED-only.
+ * Binary-capable in-memory asset store: string or Uint8Array content, SHA-256
+ * digest + sizeBytes + contentType metadata, canonical bounds/path jail, CAS
+ * version conflict, withdraw/unknown state, and PUBLISHED-only serving.
+ * Production `content/` ProfileLayout storage/FileAccessEvent/reconstruction is
+ * foundation `content-store` (GAP-17); this is a reference adapter.
  */
+import { createHash, randomUUID } from 'node:crypto';
+import { FOUNDATION_LIMITS } from '../reference/foundation-contracts';
 import { HostedUnitStore } from './store';
-import { PageNotFoundError, UnitNotFoundError } from './types';
+import { PageNotFoundError } from './types';
 
-/** A stored static asset (§5.6). */
+export type AssetContent = string | Uint8Array;
+
 export interface Asset {
   unitId: string;
   slug: string;
   path: string;
-  content: string;
+  content?: AssetContent;
   contentType?: string;
   uploadedAt: string;
+  assetId?: string;
+  sizeBytes?: number;
+  contentDigest?: string;
+  version?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  state?: 'active' | 'withdrawn';
+  /** Present on binary serve results for direct Uint8Array access. */
+  contentBytes?: Uint8Array;
 }
 
-/** Options for `uploadAsset`. */
 export interface UploadAssetOptions {
   contentType?: string;
+  expectedVersion?: number;
 }
 
-/** §7.6 — an asset path uses `..` or absolute-path traversal. */
 export class AssetPathTraversalError extends Error {
+  readonly reason = 'content-store-path-refused';
   constructor(message = 'Asset path traversal rejected') {
     super(message);
     this.name = 'AssetPathTraversalError';
   }
 }
 
-/** §7.4/§5.6 — an asset upload carries an invalid field (content/contentType/path). */
 export class InvalidAssetError extends Error {
-  constructor(message = 'Invalid asset') {
+  readonly reason: string;
+  constructor(message = 'Invalid asset', reason = 'invalid-asset') {
     super(message);
     this.name = 'InvalidAssetError';
+    this.reason = reason;
   }
 }
 
-/** Content types allowed for served assets (§7.4 — image/css/js only). */
 const ALLOWED_CONTENT_TYPES = new Set([
   'image/png',
   'image/jpeg',
@@ -55,80 +68,185 @@ const ALLOWED_CONTENT_TYPES = new Set([
   'application/octet-stream',
 ]);
 
-/**
- * In-memory static-asset store. Management ops validate unit existence via
- * `store.get` (§7.13); serving is PUBLISHED-only via `store.serve` (§7.7).
- */
+const MAX_ASSET_BYTES = FOUNDATION_LIMITS['contentStore.maxAssetBytes'] ?? 4 * 1024 * 1024;
+const MAX_ASSETS_PER_UNIT = FOUNDATION_LIMITS['contentStore.maxAssetsPerUnit'] ?? 512;
+const MAX_PATH_BYTES = FOUNDATION_LIMITS['contentStore.maxPathBytes'] ?? 1024;
+const MAX_PATH_DEPTH = FOUNDATION_LIMITS['contentStore.maxPathDepth'] ?? 16;
+const MAX_SEGMENT_BYTES = FOUNDATION_LIMITS['contentStore.maxSegmentBytes'] ?? 255;
+const MAX_CONTENT_TYPE_BYTES = FOUNDATION_LIMITS['contentStore.maxContentTypeBytes'] ?? 128;
+
+function sha256(bytes: Uint8Array | string): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+interface StoredAsset {
+  assetId: string;
+  unitId: string;
+  slug: string;
+  path: string;
+  content: AssetContent;
+  contentType?: string;
+  uploadedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  sizeBytes: number;
+  contentDigest: string;
+  version: number;
+  state: 'active' | 'withdrawn';
+}
+
+function metadataOf(record: StoredAsset, currentSlug?: string): Asset {
+  return {
+    assetId: record.assetId,
+    unitId: record.unitId,
+    slug: currentSlug ?? record.slug,
+    path: record.path,
+    contentType: record.contentType,
+    uploadedAt: record.uploadedAt,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    sizeBytes: record.sizeBytes,
+    contentDigest: record.contentDigest,
+    version: record.version,
+    state: record.state,
+  };
+}
+
+function servedOf(record: StoredAsset, currentSlug: string): Asset {
+  const base = metadataOf(record, currentSlug);
+  const content = record.content;
+  if (content instanceof Uint8Array) {
+    return { ...base, content, contentBytes: content };
+  }
+  return { ...base, content };
+}
+
 export class AssetStore {
   private readonly store: HostedUnitStore;
-  /** Keyed by `slug + '/' + path` so asset identity = slug + path (§5.6). */
-  private readonly assets = new Map<string, Asset>();
+  /** Keyed by `unitId + '/' + path` so slug renames keep assets servable. */
+  private readonly assets = new Map<string, StoredAsset>();
 
   constructor(store: HostedUnitStore) {
     this.store = store;
   }
 
-  /** §5.6 — upload an asset under a unit (management op; unit must exist). */
   uploadAsset(
     unitId: string,
     assetPath: string,
-    content: string,
+    content: AssetContent,
     opts: UploadAssetOptions = {},
   ): Asset {
-    // §7.13 — unknown or DELETED unit id → UnitNotFoundError.
     const unit = this.store.get(unitId);
-    // §5.6/§7.6 — normalize (decode) the path once at upload and store the
-    // canonical form, so encoded traversal is rejected and serving matches.
+    if (!(typeof content === 'string' || content instanceof Uint8Array)) {
+      throw new InvalidAssetError('Asset content must be a string or Uint8Array');
+    }
     const path = normalizeAssetPath(assetPath);
     assertSafeAssetPath(path);
-    // §7.4 — content and contentType must be strings; contentType allowlisted.
-    if (typeof content !== 'string') {
-      throw new InvalidAssetError('Asset content must be a string');
-    }
+
+    // Content type allowlist + max type bytes.
     const contentType = opts.contentType;
     if (contentType !== undefined) {
-      if (typeof contentType !== 'string' || !ALLOWED_CONTENT_TYPES.has(contentType)) {
-        throw new InvalidAssetError('Unsupported asset content type');
+      if (
+        typeof contentType !== 'string' ||
+        Buffer.byteLength(contentType, 'utf8') > MAX_CONTENT_TYPE_BYTES ||
+        !ALLOWED_CONTENT_TYPES.has(contentType)
+      ) {
+        throw new InvalidAssetError('Unsupported asset content type', 'content-store-type-refused');
       }
     }
-    const asset: Asset = {
-      unitId,
+
+    const bytes =
+      typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
+    if (bytes.byteLength > MAX_ASSET_BYTES) {
+      throw new InvalidAssetError('Asset body too large', 'content-store-body-refused');
+    }
+
+    const key = this.key(unit.unitId, path);
+    const existing = this.assets.get(key);
+    if (opts.expectedVersion !== undefined) {
+      const currentVersion = existing?.version ?? 0;
+      if (opts.expectedVersion !== currentVersion) {
+        throw new InvalidAssetError(
+          'Asset version conflict',
+          'content-store-version-conflict',
+        );
+      }
+    }
+    if (!existing) {
+      const count = [...this.assets.values()].filter(
+        (a) => a.unitId === unit.unitId && a.state === 'active',
+      ).length;
+      if (count >= MAX_ASSETS_PER_UNIT) {
+        throw new InvalidAssetError('Asset limit reached', 'content-store-limit-refused');
+      }
+    }
+    const now = new Date().toISOString();
+    const record: StoredAsset = {
+      assetId: existing?.assetId ?? randomUUID(),
+      unitId: unit.unitId,
       slug: unit.slug,
       path,
       content,
-      contentType,
-      uploadedAt: new Date().toISOString(),
+      contentType: contentType ?? existing?.contentType,
+      uploadedAt: now,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      sizeBytes: bytes.byteLength,
+      contentDigest: sha256(bytes),
+      version: existing ? existing.version + 1 : 1,
+      state: 'active',
     };
-    // Asset identity is keyed by unit id + path so slug renames keep assets
-    // servable under the unit's current slug (AR-01 / Unit E).
-    this.assets.set(this.key(unit.unitId, path), asset);
-    return { ...asset };
+    this.assets.set(key, record);
+    const served = servedOf(record, unit.slug);
+    // Upload returns Asset; for binary content contentBytes is also present.
+    return served;
   }
 
-  /** §5.6 — list the assets uploaded under a unit (management op). */
   listAssets(unitId: string): Asset[] {
-    // §7.13 — unknown or DELETED unit id → UnitNotFoundError.
     const unit = this.store.get(unitId);
     const list: Asset[] = [];
-    for (const asset of this.assets.values()) {
-      if (asset.unitId === unitId) {
-        list.push({ ...asset, slug: unit.slug });
+    for (const record of this.assets.values()) {
+      if (record.unitId === unitId && record.state === 'active') {
+        list.push(metadataOf(record, unit.slug));
       }
     }
     return list;
   }
 
-  /** §5.6 — serve an asset at `GET /<slug>/<asset-path>` (PUBLISHED only). */
   serveAsset(slug: string, assetPath: string): Asset {
     const path = normalizeAssetPath(assetPath);
     assertSafeAssetPath(path);
-    // §7.7 — non-PUBLISHED or absent slug → PageNotFoundError.
     const unit = this.store.serve(slug);
-    const asset = this.assets.get(this.key(unit.unitId, path));
-    if (!asset) {
+    const record = this.assets.get(this.key(unit.unitId, path));
+    if (!record || record.state === 'withdrawn') {
       throw new PageNotFoundError();
     }
-    return { ...asset, slug: unit.slug };
+    return servedOf(record, unit.slug);
+  }
+
+  /** Lookup an asset record (including withdrawn state) for reference adapters. */
+  lookupAsset(unitId: string, assetPath: string): Asset | undefined {
+    const path = normalizeAssetPath(assetPath);
+    assertSafeAssetPath(path);
+    const record = this.assets.get(this.key(unitId, path));
+    if (!record) return undefined;
+    const served = servedOf(record, record.slug);
+    return served;
+  }
+
+  /** Withdraw (soft-delete) an asset; unknown path refuses content-store-unknown. */
+  withdrawAsset(unitId: string, assetPath: string): Asset {
+    const unit = this.store.get(unitId);
+    const path = normalizeAssetPath(assetPath);
+    assertSafeAssetPath(path);
+    const record = this.assets.get(this.key(unit.unitId, path));
+    if (!record || record.state === 'withdrawn') {
+      throw new InvalidAssetError('Unknown asset', 'content-store-unknown');
+    }
+    record.state = 'withdrawn';
+    record.updatedAt = new Date().toISOString();
+    record.version += 1;
+    return metadataOf(record, unit.slug);
   }
 
   private key(unitId: string, path: string): string {
@@ -137,27 +255,22 @@ export class AssetStore {
 }
 
 /**
- * §5.6 — decode a percent-encoded asset path to its single canonical form.
- *
- * GAP-10: decode fully (until stable) so a double-encoded traversal such as
- * `%252e%252e/secret` collapses to `../secret` and is rejected at upload,
- * rather than being stored in a form that serveAsset would later reject. A
- * fully-decoded stored path is always servable (serving decodes to the same
- * canonical form), so no stored-but-unservable state can arise.
+ * Decode percent-encoded paths until stable (GAP-10 / AR-05).
  */
 export function normalizeAssetPath(path: string): string {
   if (typeof path !== 'string') {
-    throw new InvalidAssetError('Asset path must be a string');
+    throw new AssetPathTraversalError('Asset path must be a string');
+  }
+  if (path.length === 0 || path.trim().length === 0) {
+    throw new AssetPathTraversalError('Invalid asset path');
   }
   let decoded = path;
-  // Each decodeURIComponent pass either shrinks the string or leaves it
-  // unchanged, so this terminates; the cap guards pathological inputs.
   for (let i = 0; i < 20; i++) {
     let next: string;
     try {
       next = decodeURIComponent(decoded);
     } catch {
-      throw new InvalidAssetError('Malformed asset path');
+      throw new AssetPathTraversalError('Malformed asset path');
     }
     if (next === decoded) {
       return decoded;
@@ -167,16 +280,30 @@ export function normalizeAssetPath(path: string): string {
   return decoded;
 }
 
-/** §7.6 — reject `..` traversal, absolute paths, and whitespace-only paths. */
 function assertSafeAssetPath(path: string): void {
   if (path.length === 0 || path.trim().length === 0) {
     throw new AssetPathTraversalError();
   }
-  if (path.startsWith('/')) {
+  if (path.startsWith('/') || path.endsWith('/')) {
     throw new AssetPathTraversalError();
   }
-  for (const segment of path.split('/')) {
-    if (segment === '..') {
+  if (path.includes('\\') || /[\u0000-\u001f\u007f]/.test(path)) {
+    throw new AssetPathTraversalError();
+  }
+  if (Buffer.byteLength(path, 'utf8') > MAX_PATH_BYTES) {
+    throw new AssetPathTraversalError('Asset path too long');
+  }
+  const segments = path.split('/');
+  if (segments.length > MAX_PATH_DEPTH) {
+    throw new AssetPathTraversalError('Asset path too deep');
+  }
+  for (const segment of segments) {
+    if (
+      segment.length === 0 ||
+      segment === '.' ||
+      segment === '..' ||
+      Buffer.byteLength(segment, 'utf8') > MAX_SEGMENT_BYTES
+    ) {
       throw new AssetPathTraversalError();
     }
   }

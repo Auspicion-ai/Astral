@@ -625,8 +625,8 @@ describe('Unit F.4 — operator HTTP routes, gating, old routes gone (AR-04/AR-0
           args: { domain: 'example.com' },
         }),
       });
-      expect(mcp.status).toBe(400);
-      expect(mcp.body).toMatch(/not available via MCP/i);
+      expect(mcp.status).toBe(404);
+      expect(mcp.body).toMatch(/unknown tool/i);
       expect(publicStore.getPublicStatus().domain).toBeUndefined();
     } finally {
       appServer.close();

@@ -8,32 +8,13 @@ Historical pass records are archived in the gitignored `archive/` dir.
 
 ## CURRENT WORK / handover-state
 
-**Astral–Firmament stack rulings revision — GATES PASSED WITH RESHAPES, Units E–J IN PROGRESS (2026-12-23).**
-- **Proposal review:** `docs/specs/astral-firmament-revision-review.md` — role_validity VALID WITH RESHAPES, role_critique directionally sound/not derivable, role_architecture_review PASS WITH REQUIRED CLARIFICATIONS (reference-adapter strategy `AST-IMPL-REFERENCE-ADAPTERS`), role_change_analysis recorded below.
-- **Spec gate:** `docs/specs/astral.md` and `docs/specs/astral-mvp-design.md` reconciled (AR-01…AR-11), restored GAP pins, unified 15-tool provisional MCP table, tool-unknown carve-out, push precedence/hash verification, visibility, public host isolation, reserved namespaces, hybrid TLS/status shapes; `docs/specs/firmament.md` reference copy added; unit contracts in `docs/specs/astral-revision-unit-contracts.md`.
-- **Units:** S (docs gate) done; E (foundation reference layer + push), F (surface split/reserved/hybrid TLS/operator panes), G (viewers/guest/visibility/presentation), H (binary content store/provider port), I (bridge/bundle/projection), J (MCP surface/exposure metadata/operator panes), K (integration/greens/docs/trackers) — per-unit red→green→adversarial→greens under RCA-5.
-- **Open/deferred:** offline fallback cache (phase 1 deferred; later option 1); E2E encrypted-session key lifecycle (`firmament.md` §7.4), NAT/mTLS enrollment/lifecycle (§7.3); viewer-scoped realm layout speculative; MCP surface provisional until Unit J finalizes the revised provisional set.
-- **Cross-project:** never patch Provident-Node/Firmament from Astral; foundation gaps GAP-11…20 recorded in `docs/defects.md`/`docs/HANDOFF.md`.
-
-**Unit D — MCP surface is DONE (2026-09-01).** The provisional MCP surface (§5.9)
-is implemented and green: **298 tests pass** (Unit A 78 + Unit B 84 + Unit C 44 +
-Unit D 92), typecheck clean, build clean. The adversarial pass fixed 6 host
-findings (H1–H6) and recorded 1 package gap (GAP-10) in `docs/defects.md`
-(GAP-10: double-encoded asset path stored but unservable). **GAP-10 is now
-RESOLVED** (canonical asset-path normalization in `assets.ts`). The blind-greens
-artifact (`docs/specs/unit-d-greens.md`) documents 27 scenarios, all passing.
-The live-scenario gate is **fully green**: the MCP surface is exposed at
-`POST /_astral/mcp`, and the previously-PARKED Unit A/B/C pending batteries were
-un-parked and executed live — **91/91 scenarios PASS** (Unit D greens 27 + Unit A
-battery 29 + Unit B battery 18 + Unit C battery 17). The MCP-SURFACE-DEFERRED
-decision is now resolved. The documentation-review pass is recorded in
-`archive/reviews/2026-09-01-unit-d-doc-review.md`. The validation trio is green.
-
-**Pre-ruling baseline note (2026-09-01):** Units A–D (old contract) are DONE;
-their artifacts (`docs/specs/unit-a…d-greens.md`) are retained as historical
-pre-ruling evidence. The revised-scope units E–K above are the current work
-queue. A fresh agent should read `docs/HANDOVER.md` first (amended banner) and
-`docs/specs/astral-firmament-revision-review.md`.
+**Astral–Firmament stack rulings revision — Units E–K COMPLETE (2026-12-23).**
+- **Proposal/spec gates:** passed with reshapes (`docs/specs/astral-firmament-revision-review.md`); revised specs + unit contracts + supersession map landed.
+- **Units E–J implemented and green:** E (foundation reference layer + scoped push), F (surface split/reserved/hybrid TLS/operator panes), G (guest/visibility/presentation), H (binary content store/public provider), I (bridge/bundle/projection), J (15-tool MCP/exposure metadata/operator panes).
+- **Unit K complete:** `tests/unit-k-integration.test.ts`, `docs/specs/unit-e…j-greens.md`, `docs/specs/unit-k-greens.md`; validation trio green (**754 tests**, typecheck clean, build clean).
+- **Pre-ruling baseline:** Units A–D old contract retained as historical evidence; their superseded TLS/MCP/edit_graph/carve-out assertions were migrated to the revised contract per `docs/specs/astral-revision-supersession-map.md`.
+- **Open/deferred (unchanged phase-1 constraints):** offline fallback cache (deferred, `bridge-cache-unsupported` seam only); E2E encrypted-session key lifecycle (`firmament.md` §7.4, boolean seam only); NAT/mTLS enrollment/lifecycle (§7.3); viewer-scoped realm layout speculative; foundation gaps GAP-11…20 owned by Provident-Node/Firmament (`docs/defects.md` / `docs/HANDOFF.md`).
+- **Cross-project:** never patch Provident-Node/Firmament from Astral.
 
 ## The implementation units (RCA-5 — delegate PER UNIT)
 
@@ -48,12 +29,19 @@ red→green→adversarial→greens cycle. Each unit's contract is
 | **B — Authoring + assets + site** | In-app Provident-graph editor (authoring path); static-asset store (images/CSS/JS under slug); site-level home + navigation. | MVP §5.5–§5.7, §7.4–§7.6 |
 | **C — Public serving** | Direct VPS hosting + DNS addressing + TLS-at-host (custom-domain config + TLS cert management GUI-only); public-serving security (XSS, SSRF, path-traversal); read-only public status. | MVP §5.8, §7.4–§7.6, §7.8, §7.14 |
 | **D — MCP surface** | The provisional MCP surface (D4 parity): the 13 tools + the 3 GUI-only carve-outs. Finalizes the MCP surface (decision MCP-SURFACE-DEFERRED). | MVP §5.9, §7.8 |
+| **E — Foundation reference layer + scoped push** | 67 tests written (4 files) | full suite 754 | verified 4 files green | `unit-e-greens.md` | this pass | green |
+| **F — Surface split/reserved/TLS/operator panes** | 75 tests written (4 files) | full suite 754 | verified 4 files green | `unit-f-greens.md` | this pass | green |
+| **G — Viewer roles/guest/visibility/presentation** | 67 tests written (4 files) | full suite 754 | verified 4 files green | `unit-g-greens.md` | this pass | green |
+| **H — Binary content store/public provider** | 54 tests written (3 files) | full suite 754 | verified 3 files green | `unit-h-greens.md` | this pass | green |
+| **I — Bridge/bundle/projection** | 85 tests written (3 files) | full suite 754 | verified 3 files green | `unit-i-greens.md` | this pass | green |
+| **J — 15-tool MCP/exposure/operator panes** | 78 tests written (4 files) | full suite 754 | verified 4 files green; old C/D/F tests migrated | `unit-j-greens.md` | this pass | green |
+| **K — Integration/greens/trio** | integration 5 tests | full suite 754 | deferred seams verified unimplemented | `unit-k-greens.md` | this pass | green |
 
 ## OPEN
 
-_(none — all 4 units are DONE.)_
+_(none for the revised phase-1 scope; deferred/cross-project items remain tracked in `docs/pending.md` and `docs/defects.md`.)_
 
-## DONE
+## DONE (pre-ruling Units A–D, historical baseline)
 
 | Unit | Red set | Green count | Adversarial | Blind-greens | Doc-review | Trio |
 | --- | --- | --- | --- | --- | --- | --- |

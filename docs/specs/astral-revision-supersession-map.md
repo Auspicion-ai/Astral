@@ -1,5 +1,11 @@
 # Astral — Revised-Scope Test Supersession Map (2026-12-23)
 
+> **Implementation status (2026-12-23, updated):** the migration checklist
+> below is COMPLETE. Units E–K are implemented; old A–D/H fixtures use canonical
+> hashes; old C/D/F TLS/13-tool/carve-out assertions are migrated to the revised
+> contract; full suite is green (754 tests). Historical A–D greens artifacts
+> remain provenance only.
+
 - **Purpose:** Record the measured pre-ruling baseline and the deliberate
   supersessions from the old Units A–D contract to revised Units E–J/K. Old
   greens artifacts remain historical evidence; this map prevents silent test

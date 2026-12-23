@@ -1,189 +1,120 @@
 import { describe, it, expect } from 'vitest';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
-import { createAstralServer } from '../src/server/index';
 import {
   InvalidTlsConfigError,
   InvalidTlsModeError,
   MalformedDomainError,
   PublicStore,
-  TlsMode,
 } from '../src/domain/public';
+import { createAstralAppServer } from '../src/server/index';
 import { AUTH_TOKEN } from './helpers';
 
 /**
- * Unit C — adversarial-fix regression tests (H1–H3).
- *
- * Each host finding from the adversarial review is fixed in `src/` and pinned
- * here with a regression test proving the fix.
- *
- *   H1 (§7.14) — a present-but-unparseable `certExpiresAt` must NOT report the
- *                public path as available; it is treated as unavailable.
- *   H2 (§5.8)  — `setCustomDomain` must reject malformed domains (control
- *                chars, `..`, no-dot, `_`-prefixed labels, ports, internal
- *                whitespace).
- *   H3 (§5.4.1) — an invalid TLS mode must yield a typed error mapped to a
- *                specific 400 message (mirroring `MalformedDomainError`).
+ * Unit C adversarial — revised hybrid TLS/domain/expiry regression coverage
+ * (GAP-8 domain grammar, GAP-9 invalid expiry, `tls-required` false assurance).
  */
 
-function startServer(publicStore?: PublicStore): Promise<http.Server> {
-  const server = createAstralServer({
-    authorizedTokens: [AUTH_TOKEN],
-    publicStore,
-  });
-  return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve(server));
-  });
-}
+const REF = 'vault://tls/example.com/cert';
 
-interface ReqOptions {
-  method?: string;
-  path: string;
-  headers?: Record<string, string>;
-  body?: string;
-}
-
-function request(
-  server: http.Server,
-  opts: ReqOptions,
-): Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }> {
-  return new Promise((resolve, reject) => {
-    const addr = server.address() as AddressInfo;
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port: addr.port,
-        method: opts.method ?? 'GET',
-        path: opts.path,
-        headers: opts.headers ?? {},
-      },
-      (res) => {
-        let data = '';
-        res.on('data', (c) => (data += c));
-        res.on('end', () =>
-          resolve({ status: res.statusCode ?? 0, body: data, headers: res.headers }),
-        );
-      },
-    );
-    req.on('error', reject);
-    if (opts.body !== undefined) {
-      req.write(opts.body);
+describe('H1 — unparseable certExpiresAt is unavailable (§7.14, GAP-9)', () => {
+  it('reports unavailable for unparseable expiries', () => {
+    for (const bad of ['not-a-date', '2020-13-99T99:99:99.000Z']) {
+      const store = new PublicStore();
+      store.configureTls({
+        mode: 'native',
+        listenerBound: true,
+        domainBindings: [{ domain: 'example.com', certificateSecretRef: REF, certExpiresAt: bad }],
+      });
+      const status = store.getPublicStatus();
+      expect(status.available).toBe(false);
+      expect(`${status.reason ?? ''} ${status.lastErrorRefusal ?? ''}`).toMatch(/invalid cert expiry/i);
     }
-    req.end();
-  });
-}
-
-const auth = { Authorization: `Bearer ${AUTH_TOKEN}` };
-
-describe('H1 — unparseable certExpiresAt is unavailable (§7.14)', () => {
-  it('reports unavailable for an invalid-date certExpiresAt (not available)', () => {
-    const store = new PublicStore({ domain: 'example.com' });
-    store.configureTls('lets-encrypt', 'not-a-date');
-    const status = store.getPublicStatus();
-    expect(status.available).toBe(false);
-    expect(status.tlsStatus.state).toBe('unavailable');
-    expect(status.reason).toMatch(/invalid|expired/i);
   });
 
-  it('reports unavailable for a malformed ISO certExpiresAt (not available)', () => {
-    const store = new PublicStore({ domain: 'example.com' });
-    store.configureTls('self-signed', '2020-13-99T99:99:99.000Z'); // unparseable
-    const status = store.getPublicStatus();
-    expect(status.available).toBe(false);
-    expect(status.tlsStatus.state).toBe('unavailable');
-  });
-
-  it('rejects a non-string certExpiresAt in configureTls', () => {
-    const store = new PublicStore({ domain: 'example.com' });
+  it('rejects a non-string certExpiresAt with InvalidTlsConfigError', () => {
+    const store = new PublicStore();
     expect(() =>
-      store.configureTls('lets-encrypt', 12345 as unknown as string),
+      store.configureTls({
+        mode: 'native',
+        listenerBound: true,
+        domainBindings: [
+          { domain: 'example.com', certificateSecretRef: REF, certExpiresAt: 123 as unknown as string },
+        ],
+      }),
     ).toThrow(InvalidTlsConfigError);
   });
 
-  it('rejects a non-string certExpiresAt on the POST /_astral/tls route with 400', async () => {
-    const server = await startServer();
-    try {
-      const res = await request(server, {
-        method: 'POST',
-        path: '/_astral/tls',
-        headers: auth,
-        body: JSON.stringify({ mode: 'lets-encrypt', certExpiresAt: 12345 }),
-      });
-      expect(res.status).toBe(400);
-    } finally {
-      server.close();
-    }
-  });
-
   it('still reports available for a future certExpiresAt', () => {
-    const store = new PublicStore({ domain: 'example.com' });
+    const store = new PublicStore();
     const future = new Date(Date.now() + 86_400_000).toISOString();
-    store.configureTls('lets-encrypt', future);
+    store.configureTls({
+      mode: 'native',
+      listenerBound: true,
+      domainBindings: [{ domain: 'example.com', certificateSecretRef: REF, certExpiresAt: future }],
+    });
     expect(store.getPublicStatus().available).toBe(true);
   });
 });
 
-describe('H2 — setCustomDomain rejects malformed domains (§5.8)', () => {
-  const malformed: Array<[string, string]> = [
-    ['control character', 'example.com\u0000'],
-    ['newline', 'exa\nmple.com'],
-    ['double dot', 'example..com'],
-    ['no dot (single label)', 'nodot'],
-    ['underscore-prefixed label', '_example.com'],
-    ['port', 'example.com:8080'],
-    ['internal whitespace', 'exa mple.com'],
-    ['leading dot', '.example.com'],
-    ['trailing dot', 'example.com.'],
-    ['non-ASCII (IDN)', 'bücher.de'],
+describe('H2 — domain grammar (GAP-8)', () => {
+  const malformed = [
+    '',
+    '   ',
+    'localhost',
+    'example..com',
+    'example.com/path',
+    'example.com:443',
+    '_example.com',
+    'exa mple.com',
+    'example.com\u0000',
+    'example.com.',
+    '.example.com',
+    'bücher.de',
   ];
-
-  for (const [label, domain] of malformed) {
-    it(`rejects a domain with ${label}: ${JSON.stringify(domain)}`, () => {
-      const store = new PublicStore();
-      expect(() => store.setCustomDomain(domain)).toThrow(MalformedDomainError);
-    });
-  }
-
-  it('accepts well-formed multi-label domains', () => {
-    const store = new PublicStore();
-    expect(store.setCustomDomain('example.com').domain).toBe('example.com');
-    expect(store.setCustomDomain('sub.example.com').domain).toBe('sub.example.com');
-    expect(store.setCustomDomain('example.co.uk').domain).toBe('example.co.uk');
+  it('rejects malformed domains', () => {
+    for (const domain of malformed) {
+      expect(() => new PublicStore().setCustomDomain(domain)).toThrow(MalformedDomainError);
+    }
   });
-
-  it('rejects a malformed domain on the POST /_astral/domain route with 400', async () => {
-    const server = await startServer();
-    try {
-      const res = await request(server, {
-        method: 'POST',
-        path: '/_astral/domain',
-        headers: auth,
-        body: JSON.stringify({ domain: 'example..com' }),
-      });
-      expect(res.status).toBe(400);
-    } finally {
-      server.close();
+  it('accepts well-formed multi-label domains', () => {
+    for (const domain of ['example.com', 'sub.example.co.uk', 'a-b.example.test']) {
+      expect(() => new PublicStore().setCustomDomain(domain)).not.toThrow();
     }
   });
 });
 
-describe('H3 — invalid TLS mode yields a typed error (§5.4.1)', () => {
+describe('H3 — invalid TLS mode and false-assurance refusal', () => {
   it('throws InvalidTlsModeError for an invalid mode', () => {
-    const store = new PublicStore();
-    expect(() => store.configureTls('bogus' as TlsMode)).toThrow(InvalidTlsModeError);
+    expect(() => new PublicStore().configureTls({ mode: 'bogus' as never })).toThrow(
+      InvalidTlsModeError,
+    );
   });
 
-  it('maps InvalidTlsModeError to a specific 400 message on the route', async () => {
-    const server = await startServer();
+  it('maps InvalidTlsModeError to 400 on the operator route? app-origin stays 404', async () => {
+    const server = createAstralAppServer({ authorizedTokens: [AUTH_TOKEN] });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
     try {
-      const res = await request(server, {
-        method: 'POST',
-        path: '/_astral/tls',
-        headers: auth,
-        body: JSON.stringify({ mode: 'bogus' }),
+      const addr = server.address() as AddressInfo;
+      const status = await new Promise<number>((resolve, reject) => {
+        const req = http.request(
+          {
+            host: '127.0.0.1',
+            port: addr.port,
+            method: 'POST',
+            path: '/_astral/tls',
+            headers: { Authorization: `Bearer ${AUTH_TOKEN}`, 'Content-Type': 'application/json' },
+          },
+          (res) => {
+            res.resume();
+            res.on('end', () => resolve(res.statusCode ?? 0));
+          },
+        );
+        req.on('error', reject);
+        req.write(JSON.stringify({ mode: 'bogus' }));
+        req.end();
       });
-      expect(res.status).toBe(400);
-      expect(JSON.parse(res.body).error).toBe('invalid tls mode');
+      expect(status).toBe(404);
     } finally {
       server.close();
     }

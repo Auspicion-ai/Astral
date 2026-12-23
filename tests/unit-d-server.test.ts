@@ -91,7 +91,11 @@ describe('Unit D — POST /_astral/mcp (§5.9)', () => {
 
   it('dispatches astral_get_public_status and returns the result', async () => {
     const publicStore = new PublicStore({ domain: 'example.com' });
-    publicStore.configureTls('lets-encrypt');
+    publicStore.configureTls({
+      mode: 'native',
+      listenerBound: true,
+      domainBindings: [{ domain: 'example.com', selfSigned: true }],
+    });
     const server = await startServer(publicStore);
     try {
       const res = await mcpCall(server, 'astral_get_public_status', {});
@@ -118,12 +122,12 @@ describe('Unit D — POST /_astral/mcp (§5.9)', () => {
     }
   });
 
-  it('rejects a security-config tool with "not available via MCP" (§7.8)', async () => {
+  it('rejects a security-config tool with the same unknown-tool error (§7.8/AR-02)', async () => {
     const server = await startServer();
     try {
       const res = await mcpCall(server, 'astral_set_custom_domain', { domain: 'example.com' });
-      expect(res.status).toBe(400);
-      expect(JSON.parse(res.body).error).toMatch(/not available via MCP/i);
+      expect(res.status).toBe(404);
+      expect(JSON.parse(res.body).error).toMatch(/unknown tool/i);
     } finally {
       server.close();
     }

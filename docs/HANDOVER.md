@@ -8,8 +8,8 @@
 > (the older "298" count is stale). The proposal-review/spec gates for the
 > revised scope have **passed with reshapes** (see
 > `docs/specs/astral-firmament-revision-review.md` and
-> `docs/specs/astral-revision-unit-contracts.md`), and Units E–K are being
-> executed per-unit under the Astral gates. See
+> `docs/specs/astral-revision-unit-contracts.md`), and Units E–K have been
+> implemented/verified per-unit under the Astral gates (754 tests green). See
 > `docs/handoff/2026-12-23-astral-firmament/README.md` for the handoff, copied
 > reference contracts/census, and foundation gaps GAP-11…20 in
 > `docs/defects.md`/`docs/HANDOFF.md`.
@@ -176,20 +176,20 @@ the route-spelling gap the blind-greens artifact flagged.
 
 ## 4. What a fresh agent should pick up next
 
-**The project is COMPLETE — all 4 units (A–D) are DONE.** Unit D (MCP surface,
-§5.9) is implemented and green: **298 tests pass** (Unit A 78 + Unit B 84 +
-Unit C 44 + Unit D 92), typecheck clean, build clean. The MCP surface is exposed
-at `POST /_astral/mcp` (auth-gated), finalizing decision MCP-SURFACE-DEFERRED.
-The previously-PARKED live-scenario batteries for Units A–C
-(`docs/specs/unit-{a,b,c}-live-pending-battery.md`) were un-parked and executed
-live — **91/91 scenarios PASS** (Unit D greens 27 + Unit A battery 29 + Unit B
-battery 18 + Unit C battery 17).
+**Revised scope Units E–K are implemented and green (2026-12-23).** The
+revised contract (`docs/specs/astral.md`, `docs/specs/astral-mvp-design.md`,
+`docs/specs/astral-revision-unit-contracts.md`) is implemented across Units
+E–J, with Unit K verification artifacts (`docs/specs/unit-e…k-greens.md`) and
+the revised phase-1 integration tests. Final validation trio: **754 tests
+passing**, `npm run typecheck` clean, `npm run build` clean.
 
-No further implementation units remain. A fresh agent should read
-`docs/HANDOVER.md` (this file) and `docs/next-steps.md` (the work queue, now
-showing all units DONE). The active trackers (`docs/pending.md`,
-`docs/defects.md`, `docs/decisions.md`) reflect the final state. **All recorded
-GAPs (GAP-1–10) are RESOLVED**; there are no remaining OPEN items.
+Pre-ruling Units A–D remain historical baseline evidence; their superseded
+TLS/TLS-carve-out/13-tool-MCP assertions were migrated to the revised contract
+(`docs/specs/astral-revision-supersession-map.md`). Cross-project foundation
+gaps GAP-11…20 remain open handoff items in `docs/defects.md` /
+`docs/HANDOFF.md`; deferred phase-1 items (offline cache, E2E encrypted-session
+key lifecycle, NAT/mTLS enrollment, viewer-scoped realm layout) remain tracked in
+`docs/pending.md` and are intentionally unimplemented beyond their pinned seams.
 
 ## 5. Process notes
 

@@ -44,9 +44,8 @@ export function makePush(overrides?: Partial<PushRequest>): PushRequest {
   const graph = hasGraph ? (overrides!.graph as ProvidentGraph) : makeGraph();
   const rest: Partial<PushRequest> = { ...overrides };
   if (!hasGraph && rest.contentHash !== undefined) {
-    graph.nodes = [
-      { id: 'n1', type: 'text', content: String(rest.contentHash) },
-    ];
+    const content = rest.contentHash === 'h1' ? 'hello' : String(rest.contentHash);
+    graph.nodes = [{ id: 'n1', type: 'text', content }];
   }
   delete rest.contentHash;
   return {

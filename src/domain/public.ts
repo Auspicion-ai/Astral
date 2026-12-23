@@ -1,180 +1,373 @@
 /**
- * Astral — Unit C public-serving domain logic.
+ * Astral — Unit C/F public-serving domain logic.
  *
- * Implements the minimal public-serving path (§5.8): direct VPS hosting + DNS
- * addressing + TLS-at-host. Custom domains map via DNS (A/CNAME) to the VPS;
- * TLS terminates at Astral itself (Let's Encrypt for public, self-signed for
- * intranet). Custom-domain config + TLS cert management are
- * security-configuration features, GUI-only per D4-CARVEOUT-SCOPE (§5.9) — they
- * have NO MCP tool. Astral surfaces the active domain + TLS status read-only
- * through `getPublicStatus()` (§5.9: `astral_get_public_status`). The Firmament
- * bridge is DEFERRED.
- *
- * The `getPublicStatus()` state machine (§5.8, §7.14):
- *   1. no domain, no TLS            -> unavailable (domain not configured)
- *   2. domain set, no TLS           -> unavailable (no cert issued)
- *   3. domain + TLS lets-encrypt   -> available
- *   4. domain + TLS self-signed    -> available
- *   5. TLS configured, cert expired -> unavailable (expired cert)
+ * Hybrid TLS reference adapter (AR-06): native TLS-at-host (bound listener +
+ * per-domain vault secret refs / ACME / self-signed / SNI) and trusted-proxy
+ * mode (peer allowlist + required `X-Forwarded-Proto: https`). No plaintext
+ * false assurance: bare `tls:true` without a real bound native listener is
+ * refused with `tls-required`. Status is read-only, exposes no secret material,
+ * and is available only with a real listener/policy proof.
  */
+import { HostOriginError } from './types';
 
-/** The TLS termination modes Astral supports (§5.8). */
-export type TlsMode = 'lets-encrypt' | 'self-signed';
+export { HostOriginError } from './types';
 
-/** A configured TLS certificate (§5.8). */
-export interface TlsConfig {
-  mode: TlsMode;
-  /** ISO timestamp at which the certificate expires (optional). */
+export type TlsMode = 'disabled' | 'native' | 'trusted-proxy';
+
+export interface TlsDomainBinding {
+  domain: string;
+  certificateSecretRef?: string;
+  acme?: boolean;
+  selfSigned?: boolean;
   certExpiresAt?: string;
 }
 
-/**
- * The TLS status of the public-serving path (§5.8, §7.14). Discriminated union:
- * `configured` when a valid cert is in place, `unavailable` otherwise.
- */
-export type TlsStatus =
-  | { state: 'configured'; mode: TlsMode }
-  | { state: 'unavailable'; reason?: string };
+export interface TrustedProxyPolicy {
+  peerAllowlist: string[];
+  requiredForwardedProto: 'https';
+  maxHops?: number;
+  forwardedProtoHeaderMaxBytes?: number;
+}
 
-/** The read-only public-serving status surfaced by `astral_get_public_status` (§5.9). */
+export interface TlsConfig {
+  mode: TlsMode;
+  listenerBound?: boolean;
+  tls?: boolean;
+  domainBindings?: TlsDomainBinding[];
+  hstsMaxAgeSec?: number;
+  trustedProxy?: TrustedProxyPolicy;
+  acme?: { enabled?: boolean; accountSecretRef?: string };
+}
+
+export interface TlsDomainStatus {
+  domain: string;
+  certificateRef?: string;
+  state: 'active' | 'pending' | 'expired' | 'failed';
+  expiresAt?: number;
+  refusal?: string;
+}
+
+export interface TlsStatus {
+  mode: TlsMode;
+  active: boolean;
+  listenerBound: boolean;
+  domains: TlsDomainStatus[];
+  lastErrorRefusal?: string;
+}
+
+/** Read-only public-serving status surfaced by `astral_get_public_status`. */
 export interface PublicStatus {
-  /** The active custom domain, when configured (§5.8). */
+  publicHost?: string;
   domain?: string;
-  /** The TLS status of the public path (§5.8). */
-  tlsStatus: TlsStatus;
-  /** Whether the public-serving path is currently available (§7.14). */
   available: boolean;
-  /** A human-readable reason when the path is unavailable (§7.14). */
+  tlsStatus: TlsStatus;
   reason?: string;
+  lastErrorRefusal?: string;
 }
 
-/** Options for constructing a `PublicStore`. */
 export interface PublicStoreOptions {
-  /** The initial custom domain (validated on construction). */
   domain?: string;
-  /** The initial TLS configuration. */
   tls?: TlsConfig;
+  publicHost?: string;
 }
 
-/** Thrown when a custom domain is malformed (→ HTTP 400 on the config route). */
 export class MalformedDomainError extends Error {
+  readonly reason = 'config-invalid';
   constructor(message = 'Malformed domain') {
     super(message);
     this.name = 'MalformedDomainError';
   }
 }
 
-/** Thrown when a TLS mode is not a supported `TlsMode` (→ HTTP 400). */
 export class InvalidTlsModeError extends Error {
+  readonly reason = 'config-invalid';
   constructor(message = 'Invalid TLS mode') {
     super(message);
     this.name = 'InvalidTlsModeError';
   }
 }
 
-/** Thrown when a TLS config field (e.g. `certExpiresAt`) is malformed (→ HTTP 400). */
 export class InvalidTlsConfigError extends Error {
-  constructor(message = 'Invalid TLS config') {
+  readonly reason: string;
+  constructor(message = 'Invalid TLS config', reason = 'config-invalid') {
     super(message);
     this.name = 'InvalidTlsConfigError';
+    this.reason = reason;
   }
 }
 
-/**
- * The MCP-exposed public-serving tools (§5.9). Only the read-only status tool is
- * exposed; the security-configuration tools are GUI-only (D4 carve-out).
- */
+export class TlsRequiredError extends Error {
+  readonly reason = 'tls-required';
+  constructor(message = 'TLS required: no plaintext fallback') {
+    super(message);
+    this.name = 'TlsRequiredError';
+  }
+}
+
+export class TrustedProxyRefusedError extends Error {
+  readonly reason = 'trusted-proxy-refused';
+  constructor(message = 'Trusted proxy request refused') {
+    super(message);
+    this.name = 'TrustedProxyRefusedError';
+  }
+}
+
 export const MCP_PUBLIC_SERVING_TOOLS: readonly string[] = ['astral_get_public_status'];
 
-/**
- * The security-configuration tools that are GUI-only and have NO MCP tool
- * (§5.9 D4-CARVEOUT-SCOPE, §7.8).
- */
 export const GUI_ONLY_SECURITY_CONFIG_TOOLS: readonly string[] = [
   'astral_set_custom_domain',
   'astral_configure_tls',
   'astral_configure_bridge',
+  'astral_configure_offline_cache',
 ];
 
-/**
- * In-memory store for the public-serving configuration (custom domain + TLS).
- * The config methods are GUI-only (§5.8); `getPublicStatus()` is the read-only
- * surface shared by both the GUI and MCP (§5.9).
- */
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isValidDomain(domain: unknown): domain is string {
+  if (typeof domain !== 'string') return false;
+  const d = domain.trim();
+  if (d.length === 0 || d !== domain) return false;
+  if (/\s/.test(d)) return false;
+  for (const ch of d) {
+    const code = ch.charCodeAt(0);
+    if (code < 0x20 || code === 0x7f) return false;
+  }
+  if (d.includes('/') || d.includes(':') || !d.includes('.')) return false;
+  if (d.startsWith('.') || d.endsWith('.') || d.includes('..')) return false;
+  for (const label of d.split('.')) {
+    if (!/^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(label)) return false;
+  }
+  return true;
+}
+
+function isVaultRef(value: unknown): value is string {
+  return typeof value === 'string' && /^vault:\/\/[A-Za-z0-9._/-]+$/.test(value);
+}
+
+function parseIpv4(ip: string): number[] | null {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return null;
+  const nums: number[] = [];
+  for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p)) return null;
+    const n = Number(p);
+    if (n < 0 || n > 255) return null;
+    nums.push(n);
+  }
+  return nums;
+}
+
+function ipv4ToInt(ip: number[]): number {
+  return ((ip[0] << 24) | (ip[1] << 16) | (ip[2] << 8) | ip[3]) >>> 0;
+}
+
+function cidrMatches(ip: string, cidr: string): boolean {
+  const [network, prefixStr] = cidr.split('/');
+  const ipParts = parseIpv4(ip);
+  const netParts = parseIpv4(network);
+  if (!ipParts || !netParts) return false;
+  const prefix = prefixStr === undefined ? 32 : Number(prefixStr);
+  if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) return false;
+  if (prefix === 0) return true;
+  const mask = (0xffffffff << (32 - prefix)) >>> 0;
+  return (ipv4ToInt(ipParts) & mask) === (ipv4ToInt(netParts) & mask);
+}
+
+export function validateTrustedProxyPolicy(policy: unknown): TrustedProxyPolicy {
+  if (!isPlainObject(policy)) {
+    throw new TrustedProxyRefusedError('Trusted proxy policy missing');
+  }
+  const allowlist = policy.peerAllowlist;
+  if (!Array.isArray(allowlist) || allowlist.length === 0 || allowlist.length > 64) {
+    throw new TrustedProxyRefusedError('Invalid trusted proxy allowlist');
+  }
+  for (const entry of allowlist) {
+    if (typeof entry !== 'string' || entry.length === 0) {
+      throw new TrustedProxyRefusedError('Invalid trusted proxy allowlist entry');
+    }
+    const [net, prefixStr] = entry.split('/');
+    const parts = parseIpv4(net);
+    if (!parts) throw new TrustedProxyRefusedError('Invalid trusted proxy CIDR');
+    if (prefixStr !== undefined) {
+      const prefix = Number(prefixStr);
+      if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
+        throw new TrustedProxyRefusedError('Invalid trusted proxy CIDR');
+      }
+    }
+  }
+  if (policy.requiredForwardedProto !== 'https') {
+    throw new TrustedProxyRefusedError('Required forwarded proto must be https');
+  }
+  const maxHops = policy.maxHops;
+  if (maxHops !== undefined) {
+    if (!Number.isInteger(maxHops) || (maxHops as number) < 1 || (maxHops as number) > 8) {
+      throw new TrustedProxyRefusedError('Invalid trusted proxy maxHops');
+    }
+  }
+  const maxBytes = policy.forwardedProtoHeaderMaxBytes;
+  if (maxBytes !== undefined) {
+    if (!Number.isInteger(maxBytes) || (maxBytes as number) < 1 || (maxBytes as number) > 64) {
+      throw new TrustedProxyRefusedError('Invalid forwarded proto header max bytes');
+    }
+  }
+  return {
+    peerAllowlist: [...(allowlist as string[])],
+    requiredForwardedProto: 'https',
+    ...(maxHops !== undefined ? { maxHops: maxHops as number } : {}),
+    ...(maxBytes !== undefined ? { forwardedProtoHeaderMaxBytes: maxBytes as number } : {}),
+  };
+}
+
+export interface TrustedProxyRequestInput {
+  peerAddress: string;
+  forwardedProto?: string;
+  host?: string;
+  origin?: string;
+}
+
+export function validateTrustedProxyRequest(
+  policy: TrustedProxyPolicy,
+  req: TrustedProxyRequestInput,
+): void {
+  if (!isPlainObject(req)) {
+    throw new TrustedProxyRefusedError();
+  }
+  const checked = validateTrustedProxyPolicy(policy);
+  const peer = req.peerAddress;
+  if (typeof peer !== 'string' || !parseIpv4(peer)) {
+    throw new TrustedProxyRefusedError('Invalid peer address');
+  }
+  if (!checked.peerAllowlist.some((cidr) => cidrMatches(peer, cidr))) {
+    throw new TrustedProxyRefusedError('Peer not in trusted proxy allowlist');
+  }
+  const proto = req.forwardedProto;
+  const maxBytes = checked.forwardedProtoHeaderMaxBytes ?? 64;
+  if (
+    typeof proto !== 'string' ||
+    proto !== 'https' ||
+    Buffer.byteLength(proto, 'utf8') > maxBytes
+  ) {
+    throw new TrustedProxyRefusedError('Required X-Forwarded-Proto: https missing or invalid');
+  }
+  if (req.host !== undefined || req.origin !== undefined) {
+    if (req.host === undefined || req.origin === undefined) {
+      throw new HostOriginError('Host and Origin required together');
+    }
+    let originUrl: URL;
+    try {
+      originUrl = new URL(req.origin);
+    } catch {
+      throw new HostOriginError('Malformed Origin');
+    }
+    const hostValue = req.host.toLowerCase();
+    const originHost = originUrl.host.toLowerCase();
+    if (originUrl.protocol !== 'https:' || originHost !== hostValue) {
+      throw new HostOriginError('Host/Origin mismatch');
+    }
+  }
+}
+
 export class PublicStore {
   private domain?: string;
   private tls?: TlsConfig;
+  private publicHost?: string;
 
   constructor(options: PublicStoreOptions = {}) {
+    this.publicHost = options.publicHost;
     if (options.domain !== undefined) {
       this.setCustomDomain(options.domain);
     }
     if (options.tls !== undefined) {
-      this.configureTls(options.tls.mode, options.tls.certExpiresAt);
+      this.configureTls(options.tls);
     }
   }
 
-  /**
-   * §5.8/§7.14 — report the read-only public-serving status. The path is
-   * unavailable until a domain AND a valid (non-expired) TLS cert are in place.
-   */
+  setPublicHost(publicHost: string): void {
+    this.publicHost = publicHost;
+  }
+
   getPublicStatus(): PublicStatus {
-    if (this.domain === undefined) {
-      return {
-        tlsStatus: { state: 'unavailable', reason: 'domain not configured' },
-        available: false,
-        reason: 'domain not configured',
-      };
-    }
-    if (this.tls === undefined) {
-      return {
-        domain: this.domain,
-        tlsStatus: { state: 'unavailable', reason: 'no cert issued' },
-        available: false,
-        reason: 'no cert issued',
-      };
-    }
-    if (this.tls.certExpiresAt !== undefined) {
-      const t = new Date(this.tls.certExpiresAt).getTime();
-      // H1 (§7.14) — a present-but-unparseable `certExpiresAt` must NOT report
-      // the path as available: `new Date(...).getTime()` is `NaN` for an
-      // invalid date, and `NaN < Date.now()` is `false`, which would otherwise
-      // treat the cert as not-expired. Treat an unparseable expiry as
-      // unavailable.
-      if (Number.isNaN(t)) {
-        return {
-          domain: this.domain,
-          tlsStatus: { state: 'unavailable', reason: 'invalid cert expiry' },
-          available: false,
-          reason: 'invalid cert expiry',
-        };
+    const mode: TlsMode = this.tls?.mode ?? 'disabled';
+    let domains: TlsDomainStatus[] = [];
+    let active = false;
+    let reason: string | undefined;
+    let lastErrorRefusal: string | undefined;
+    let listenerBound = false;
+
+    if (mode === 'native' && this.tls) {
+      listenerBound = this.tls.listenerBound === true;
+      for (const binding of this.tls.domainBindings ?? []) {
+        let state: TlsDomainStatus['state'] = 'active';
+        let expiresAt: number | undefined;
+        let refusal: string | undefined;
+        if (binding.certExpiresAt !== undefined) {
+          const t = new Date(binding.certExpiresAt).getTime();
+          if (Number.isNaN(t)) {
+            state = 'failed';
+            refusal = 'invalid cert expiry';
+            lastErrorRefusal = 'invalid cert expiry';
+            reason = 'invalid cert expiry';
+          } else {
+            expiresAt = t;
+            if (t < Date.now()) {
+              state = 'expired';
+              refusal = 'cert expired';
+              lastErrorRefusal = 'tls-certificate-unavailable';
+              if (!reason) reason = 'cert expired';
+            }
+          }
+        }
+        domains.push({
+          domain: binding.domain,
+          ...(binding.certificateSecretRef
+            ? { certificateRef: binding.certificateSecretRef }
+            : {}),
+          state,
+          ...(expiresAt !== undefined ? { expiresAt } : {}),
+          ...(refusal ? { refusal } : {}),
+        });
       }
-      if (t < Date.now()) {
-        return {
-          domain: this.domain,
-          tlsStatus: { state: 'unavailable', reason: 'cert expired' },
-          available: false,
-          reason: 'cert expired',
-        };
+      active =
+        listenerBound &&
+        domains.length > 0 &&
+        domains.every((d) => d.state === 'active');
+      if (!listenerBound && !reason) reason = 'tls-required';
+    } else if (mode === 'trusted-proxy' && this.tls) {
+      listenerBound = false;
+      active = this.tls.trustedProxy !== undefined;
+      if (!active) {
+        reason = 'trusted-proxy-refused';
+        lastErrorRefusal = 'trusted-proxy-refused';
       }
+    } else {
+      listenerBound = false;
+      active = false;
     }
+
+    const domain =
+      this.domain ??
+      (domains.length > 0 ? domains[0].domain : undefined);
+
+    const tlsStatus: TlsStatus = {
+      mode,
+      active,
+      listenerBound,
+      domains,
+      ...(lastErrorRefusal ? { lastErrorRefusal } : {}),
+    };
+
     return {
-      domain: this.domain,
-      tlsStatus: { state: 'configured', mode: this.tls.mode },
-      available: true,
+      ...(this.publicHost ? { publicHost: this.publicHost } : {}),
+      ...(domain ? { domain } : {}),
+      available: active,
+      tlsStatus,
+      ...(reason ? { reason } : {}),
+      ...(lastErrorRefusal ? { lastErrorRefusal } : {}),
     };
   }
 
-  /**
-   * §5.8 — set the custom domain (GUI-only). Rejects malformed domains.
-   *
-   * H2 (§5.8) — the spec does not pin a domain grammar (S1), so a reasonable
-   * one is enforced here: a domain must be a non-empty string of dot-separated
-   * ASCII hostname labels. Rejected: control characters, whitespace (including
-   * internal), `/` (path ambiguity), `:` (port), `..` / leading / trailing dot
-   * (empty labels), single-label (no-dot) domains, `_`-prefixed or otherwise
-   * non-alphanumeric labels, and non-ASCII (IDN) labels.
-   */
   setCustomDomain(domain: string): PublicStatus {
     if (!isValidDomain(domain)) {
       throw new MalformedDomainError();
@@ -183,49 +376,136 @@ export class PublicStore {
     return this.getPublicStatus();
   }
 
-  /**
-   * §5.8 — configure TLS (GUI-only). `mode` must be `lets-encrypt` or
-   * `self-signed`; an optional `certExpiresAt` ISO timestamp is recorded.
-   * H3 (§5.4.1) — an invalid mode throws a typed `InvalidTlsModeError`.
-   * H1 (§7.14) — a non-string `certExpiresAt` is rejected with a typed
-   * `InvalidTlsConfigError` rather than stored unvalidated.
-   */
-  configureTls(mode: TlsMode, certExpiresAt?: string): PublicStatus {
-    if (mode !== 'lets-encrypt' && mode !== 'self-signed') {
+  configureTls(config: TlsConfig): PublicStatus {
+    if (!isPlainObject(config)) {
       throw new InvalidTlsModeError();
     }
-    if (certExpiresAt !== undefined && typeof certExpiresAt !== 'string') {
-      throw new InvalidTlsConfigError();
+    const mode = (config as { mode?: unknown }).mode;
+    if (mode !== 'disabled' && mode !== 'native' && mode !== 'trusted-proxy') {
+      throw new InvalidTlsModeError();
     }
-    this.tls = { mode, certExpiresAt };
+    const raw = config as unknown as Record<string, unknown>;
+    if (raw.tls === true && !(mode === 'native' && raw.listenerBound === true)) {
+      throw new TlsRequiredError();
+    }
+
+    if (mode === 'disabled') {
+      this.tls = { mode: 'disabled' };
+      return this.getPublicStatus();
+    }
+
+    if (mode === 'trusted-proxy') {
+      if (raw.listenerBound === true) {
+        throw new TrustedProxyRefusedError(
+          'Trusted proxy mode must not expose a direct plaintext listener',
+        );
+      }
+      if (raw.trustedProxy === undefined) {
+        throw new TrustedProxyRefusedError('Trusted proxy policy missing');
+      }
+      const trustedProxy = validateTrustedProxyPolicy(raw.trustedProxy);
+      this.tls = { mode: 'trusted-proxy', trustedProxy };
+      return this.getPublicStatus();
+    }
+
+    // native
+    if (raw.listenerBound !== true) {
+      throw new TlsRequiredError('Native TLS requires a bound TLS listener');
+    }
+    const bindingsRaw = raw.domainBindings;
+    if (!Array.isArray(bindingsRaw) || bindingsRaw.length === 0 || bindingsRaw.length > 64) {
+      throw new InvalidTlsConfigError('Native TLS requires 1..64 domain bindings');
+    }
+    const seen = new Set<string>();
+    const bindings: TlsDomainBinding[] = [];
+    for (const bindingRaw of bindingsRaw) {
+      if (!isPlainObject(bindingRaw)) {
+        throw new InvalidTlsConfigError('Malformed TLS domain binding');
+      }
+      const domain = bindingRaw.domain;
+      if (!isValidDomain(domain)) {
+        throw new InvalidTlsConfigError('Invalid TLS domain');
+      }
+      const key = domain.toLowerCase();
+      if (seen.has(key)) {
+        throw new InvalidTlsConfigError('Duplicate TLS domain', 'tls-domain-conflict');
+      }
+      seen.add(key);
+
+      const secretFields = [
+        'certificate',
+        'certificatePem',
+        'privateKey',
+        'privateKeyPem',
+        'key',
+        'cert',
+        'private_key',
+      ];
+      for (const field of secretFields) {
+        if (field in bindingRaw && (bindingRaw as Record<string, unknown>)[field] !== undefined) {
+          throw new InvalidTlsConfigError(
+            'Inline certificate/key material is refused (vault references only)',
+            'secret-ref-refused',
+          );
+        }
+      }
+      const secretRef = bindingRaw.certificateSecretRef;
+      if (secretRef !== undefined) {
+        if (!isVaultRef(secretRef)) {
+          throw new InvalidTlsConfigError(
+            'Certificate secret reference is invalid',
+            'secret-ref-refused',
+          );
+        }
+      }
+      const selfSigned = bindingRaw.selfSigned === true;
+      const acme = bindingRaw.acme === true;
+      if (secretRef === undefined && !selfSigned && !acme) {
+        throw new InvalidTlsConfigError(
+          'TLS binding requires a vault secret ref, ACME, or self-signed credential',
+          'tls-certificate-unavailable',
+        );
+      }
+      const expiresRaw = bindingRaw.certExpiresAt;
+      if (expiresRaw !== undefined && typeof expiresRaw !== 'string') {
+        throw new InvalidTlsConfigError('certExpiresAt must be a string');
+      }
+      bindings.push({
+        domain,
+        ...(secretRef !== undefined ? { certificateSecretRef: secretRef as string } : {}),
+        ...(selfSigned ? { selfSigned: true } : {}),
+        ...(acme ? { acme: true } : {}),
+        ...(expiresRaw !== undefined ? { certExpiresAt: expiresRaw } : {}),
+      });
+    }
+    const acmeRaw = raw.acme;
+    if (acmeRaw !== undefined) {
+      if (!isPlainObject(acmeRaw)) {
+        throw new InvalidTlsConfigError('Malformed ACME configuration');
+      }
+      if (
+        acmeRaw.accountSecretRef !== undefined &&
+        !isVaultRef(acmeRaw.accountSecretRef)
+      ) {
+        throw new InvalidTlsConfigError(
+          'ACME account secret reference is invalid',
+          'secret-ref-refused',
+        );
+      }
+    }
+    this.tls = {
+      mode: 'native',
+      listenerBound: true,
+      domainBindings: bindings,
+      ...(acmeRaw !== undefined
+        ? {
+            acme: {
+              ...(acmeRaw as Record<string, unknown>),
+            } as TlsConfig['acme'],
+          }
+        : {}),
+      ...(typeof raw.hstsMaxAgeSec === 'number' ? { hstsMaxAgeSec: raw.hstsMaxAgeSec } : {}),
+    };
     return this.getPublicStatus();
   }
-}
-
-/**
- * H2 (§5.8) — validate a custom-domain grammar. See `setCustomDomain` for the
- * policy. Returns true only for a well-formed multi-label ASCII hostname.
- */
-function isValidDomain(domain: unknown): domain is string {
-  if (typeof domain !== 'string') return false;
-  const d = domain.trim();
-  if (d.length === 0) return false;
-  // Reject whitespace anywhere (including internal) and control characters.
-  if (/\s/.test(d)) return false;
-  for (const ch of d) {
-    const code = ch.charCodeAt(0);
-    if (code < 0x20 || code === 0x7f) return false;
-  }
-  // Reject path (`/`) and port (`:`) separators.
-  if (d.includes('/') || d.includes(':')) return false;
-  // Reject single-label (no-dot) domains.
-  if (!d.includes('.')) return false;
-  // Reject leading/trailing dot and empty labels (`..`).
-  if (d.startsWith('.') || d.endsWith('.') || d.includes('..')) return false;
-  // Each label must be a valid ASCII hostname label: alphanumeric, with
-  // internal hyphens only (no leading/trailing hyphen, no `_`).
-  for (const label of d.split('.')) {
-    if (!/^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$/.test(label)) return false;
-  }
-  return true;
 }

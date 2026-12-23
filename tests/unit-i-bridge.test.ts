@@ -167,8 +167,8 @@ describe('Unit I — bridge status wire shape (AR-08)', () => {
     expect(Object.keys(validated).sort()).toEqual([
       'bridgeId',
       'encryptedSession',
-      'staticAddress',
       'state',
+      'staticAddress',
       'target',
     ]);
   });

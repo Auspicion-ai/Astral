@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   AstralMcpServer,
-  McpToolNotAvailableError,
   UnknownMcpToolError,
 } from '../src/mcp/server';
 import { AssetStore, AssetPathTraversalError, InvalidAssetError } from '../src/domain/assets';
@@ -114,7 +113,7 @@ function seedUnit(store: HostedUnitStore, overrides: Record<string, unknown> = {
 }
 
 describe('AstralMcpServer — listTools (§5.9)', () => {
-  it('exposes exactly the 13 provisional MCP tools', () => {
+  it('exposes exactly the 15 revised provisional MCP tools', () => {
     const mcp = makeMcp();
     const tools = mcp.listTools();
     expect(tools).toContain('astral_list_units');
@@ -128,9 +127,12 @@ describe('AstralMcpServer — listTools (§5.9)', () => {
     expect(tools).toContain('astral_list_assets');
     expect(tools).toContain('astral_set_site_config');
     expect(tools).toContain('astral_get_site_config');
-    expect(tools).toContain('astral_edit_graph');
+    expect(tools).toContain('astral_set_public_presentation');
+    expect(tools).toContain('astral_get_public_presentation');
     expect(tools).toContain('astral_get_public_status');
-    expect(tools).toHaveLength(13);
+    expect(tools).toContain('astral_bridge_status');
+    expect(tools).not.toContain('astral_edit_graph');
+    expect(tools).toHaveLength(15);
   });
 
   it('does not expose the 3 GUI-only security-config carve-outs (§7.8)', () => {
@@ -729,54 +731,29 @@ describe('AstralMcpServer — astral_set_site_config / astral_get_site_config (�
   });
 });
 
-describe('AstralMcpServer — astral_edit_graph (§5.5)', () => {
-  it('creates a new unit via the editor', () => {
+describe('AstralMcpServer — astral_edit_graph removed (AR-02)', () => {
+  it('direct-calls astral_edit_graph as non-enumerating tool-unknown', () => {
     const mcp = makeMcp();
-    const unit = mcp.callTool('astral_edit_graph', {
-      unit_id: 'edited-1',
-      graph: makeGraph(),
-    }) as { unitId: string; state: string };
-    expect(unit.unitId).toBe('edited-1');
-    expect(unit.state).toBe('DRAFT');
+    expect(() =>
+      mcp.callTool('astral_edit_graph', { unit_id: 'edited-1', graph: makeGraph() }),
+    ).toThrow(UnknownMcpToolError);
   });
 
-  it('updates an existing unit via the editor', () => {
-    const mcp = makeMcp();
-    mcp.callTool('astral_edit_graph', { unit_id: 'edited-1', graph: makeGraph() });
-    const updated = mcp.callTool('astral_edit_graph', {
-      unit_id: 'edited-1',
-      graph: makeGraph({ nodes: [{ id: 'n2', type: 'text', content: 'v2' }] }),
-    }) as { revision: number; graph: { nodes: Array<{ id: string }> } };
-    expect(updated.revision).toBe(2);
-    expect(updated.graph.nodes[0].id).toBe('n2');
-  });
-
-  it('throws DeletedUnitPushError when editing a DELETED unit (§7.11)', () => {
+  it('remains unknown even for a DELETED unit id (no editor path via MCP)', () => {
     const store = makeStore();
     seedUnit(store);
     store.delete('seed-1');
     const mcp = makeMcp({ store });
     expect(() =>
       mcp.callTool('astral_edit_graph', { unit_id: 'seed-1', graph: makeGraph() }),
-    ).toThrow(DeletedUnitPushError);
+    ).toThrow(UnknownMcpToolError);
   });
 
-  it('throws UnauthorizedPushError when the server has no auth token (§7.2)', () => {
-    const store = makeStore();
-    const mcp = new AstralMcpServer({ store });
+  it('remains unknown without an auth token (never a distinct error)', () => {
+    const mcp = new AstralMcpServer({ store: makeStore() });
     expect(() =>
       mcp.callTool('astral_edit_graph', { unit_id: 'edited-1', graph: makeGraph() }),
-    ).toThrow(UnauthorizedPushError);
-  });
-
-  it('throws MalformedGraphError for a malformed graph (§7.12)', () => {
-    const mcp = makeMcp();
-    expect(() =>
-      mcp.callTool('astral_edit_graph', {
-        unit_id: 'edited-1',
-        graph: { nodes: 'bad', edges: [] },
-      }),
-    ).toThrow(MalformedGraphError);
+    ).toThrow(UnknownMcpToolError);
   });
 });
 
@@ -791,7 +768,11 @@ describe('AstralMcpServer — astral_get_public_status (§5.8, §5.9)', () => {
 
   it('reports the available status when domain + TLS are configured', () => {
     const publicStore = new PublicStore({ domain: 'example.com' });
-    publicStore.configureTls('lets-encrypt');
+    publicStore.configureTls({
+      mode: 'native',
+      listenerBound: true,
+      domainBindings: [{ domain: 'example.com', selfSigned: true }],
+    });
     const mcp = makeMcp({ publicStore });
     const status = mcp.callTool('astral_get_public_status', {}) as {
       available: boolean;
@@ -803,35 +784,43 @@ describe('AstralMcpServer — astral_get_public_status (§5.8, §5.9)', () => {
 });
 
 describe('AstralMcpServer — §7.8 security-configuration carve-out', () => {
-  it('throws McpToolNotAvailableError for astral_set_custom_domain', () => {
+  it('direct-calls astral_set_custom_domain as non-enumerating tool-unknown', () => {
     const mcp = makeMcp();
     expect(() =>
       mcp.callTool('astral_set_custom_domain', { domain: 'example.com' }),
-    ).toThrow(McpToolNotAvailableError);
+    ).toThrow(UnknownMcpToolError);
   });
 
-  it('throws McpToolNotAvailableError for astral_configure_tls', () => {
+  it('direct-calls astral_configure_tls as non-enumerating tool-unknown', () => {
     const mcp = makeMcp();
-    expect(() => mcp.callTool('astral_configure_tls', { mode: 'lets-encrypt' })).toThrow(
-      McpToolNotAvailableError,
+    expect(() => mcp.callTool('astral_configure_tls', { mode: 'native' })).toThrow(
+      UnknownMcpToolError,
     );
   });
 
-  it('throws McpToolNotAvailableError for astral_configure_bridge', () => {
+  it('direct-calls astral_configure_bridge as non-enumerating tool-unknown', () => {
     const mcp = makeMcp();
     expect(() => mcp.callTool('astral_configure_bridge', {})).toThrow(
-      McpToolNotAvailableError,
+      UnknownMcpToolError,
     );
   });
 
-  it('throws an error whose message matches "not available via MCP"', () => {
+  it('uses the identical unknown message for hidden and unknown tools', () => {
     const mcp = makeMcp();
+    let hiddenMessage = '';
+    let unknownMessage = '';
     try {
       mcp.callTool('astral_set_custom_domain', { domain: 'example.com' });
-      expect.unreachable('should have thrown');
     } catch (err) {
-      expect((err as Error).message).toMatch(/not available via MCP/i);
+      hiddenMessage = (err as Error).message;
     }
+    try {
+      mcp.callTool('astral_bogus', {});
+    } catch (err) {
+      unknownMessage = (err as Error).message;
+    }
+    expect(hiddenMessage).toBe(unknownMessage);
+    expect(hiddenMessage).not.toMatch(/not available via MCP/i);
   });
 });
 

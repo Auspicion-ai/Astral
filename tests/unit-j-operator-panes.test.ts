@@ -58,6 +58,7 @@ function makeSession(overrides: Record<string, unknown> = {}): any {
     lastReauthAt: NOW - 500,
     reauthenticatedAt: NOW - 500,
     reauthAt: NOW - 500,
+    csrfToken: CSRF_VALUE,
     freshReauth: true,
     reauthValid: true,
     fresh: true,
@@ -390,7 +391,7 @@ function cookieStringFor(tls: boolean): string | undefined {
   for (const [fn, argSets] of candidates) {
     for (const args of argSets) {
       try {
-        const res = fn.apply(mod, args);
+        const res = fn.apply(mod, Array.isArray(args) ? args : [args]);
         if (typeof res === 'string' && res.includes('provident_operator_admin')) return res;
         if (res && typeof res.header === 'string' && res.header.includes('provident_operator_admin')) {
           return res.header;

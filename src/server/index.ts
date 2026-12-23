@@ -22,8 +22,20 @@ import {
   InvalidTlsModeError,
   MalformedDomainError,
   PublicStore,
-  TlsMode,
+  TlsConfig,
+  TlsRequiredError,
+  TrustedProxyRefusedError,
 } from '../domain/public';
+import {
+  OperatorAuthError,
+  OperatorAuthGate,
+  OperatorPaneRegistry,
+  registerAstralOperatorPanels,
+} from '../reference/operator-panes';
+import { createAstralPublicServer } from './public-server';
+import { hostMatches, originMatches, validateHostSeparation } from './hosts';
+export { createAstralPublicServer } from './public-server';
+export { validateHostSeparation } from './hosts';
 import { renderUnit, sanitizeUnit } from '../domain/render';
 import { MalformedSiteConfigError, SiteConfig, SiteStore } from '../domain/site';
 import { HostedUnitStore } from '../domain/store';
@@ -39,6 +51,7 @@ import {
   AuthorizedCredential,
   DeletedUnitPushError,
   DuplicateSlugError,
+  HostOriginError,
   InsufficientPushScopeError,
   InvalidStateTransitionError,
   MalformedGraphError,
@@ -84,6 +97,27 @@ export interface AstralServerOptions {
   publicStore?: PublicStore;
   /** Maximum accepted request body size in bytes (default 1 MiB). */
   maxBodyBytes?: number;
+  /** Host separation (AR-04). */
+  publicHost?: string;
+  appHost?: string;
+  operatorHost?: string;
+  publicPort?: number;
+  appPort?: number;
+  operatorPort?: number;
+  /** Operator auth gate / registry for privileged operator-origin panes. */
+  operatorGate?: OperatorAuthGate;
+  operatorRegistry?: OperatorPaneRegistry;
+  /** Internal surface selector: combined legacy harness vs app/operator. */
+  surface?: 'combined' | 'app';
+}
+
+export type AstralAppServerOptions = Omit<AstralServerOptions, 'surface'>;
+
+/** Create the app/operator surface listener (no public unit serving). */
+export function createAstralAppServer(
+  options: AstralAppServerOptions = {},
+): ReturnType<typeof createServer> {
+  return createAstralServer({ ...options, surface: 'app' });
 }
 
 /**
@@ -91,6 +125,8 @@ export interface AstralServerOptions {
  * listening; callers (or the CLI entry) must call `server.listen()`.
  */
 export function createAstralServer(options: AstralServerOptions = {}): ReturnType<typeof createServer> {
+  validateHostSeparation(options);
+  const surface = options.surface ?? 'combined';
   const tokens = new Set(options.authorizedTokens ?? []);
   const credentials = options.authorizedCredentials ?? [];
   const knownCredentialTokens = new Set<string>([
@@ -107,6 +143,17 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
   const siteStore = options.siteStore ?? new SiteStore(store);
   const publicStore = options.publicStore ?? new PublicStore();
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  const operatorRegistry =
+    options.operatorRegistry ??
+    registerAstralOperatorPanels(new OperatorPaneRegistry());
+  const operatorGate =
+    options.operatorGate ??
+    (options.operatorHost
+      ? new OperatorAuthGate({
+          operatorHost: options.operatorHost,
+          operatorOrigin: `https://${options.operatorHost}`,
+        })
+      : undefined);
 
   // §5.9 — the MCP dispatch surface over the same domain stores. The MCP server
   // uses the first authorized credential token (legacy or scoped) as its push
@@ -214,8 +261,120 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
     const path = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
 
     try {
-      // §5.7 — site-level home at the root path.
-      if (req.method === 'GET' && path === '/') {
+      // AR-04 — host isolation checks when hosts are configured.
+      const isOperatorPath = path === '/_operator' || path.startsWith('/_operator/');
+      if (surface === 'app' || options.publicHost || options.appHost || options.operatorHost) {
+        if (isOperatorPath) {
+          if (options.operatorHost && !hostMatches(req.headers.host, options.operatorHost)) {
+            sendError(res, 403, 'host-origin-refused');
+            return;
+          }
+        } else if (options.appHost && !hostMatches(req.headers.host, options.appHost)) {
+          sendError(res, 403, 'host-origin-refused');
+          return;
+        }
+      }
+
+      // Operator-origin privileged routes (never public/app-origin).
+      if (isOperatorPath) {
+        if (!operatorGate) {
+          sendError(res, 401, 'admin-auth-required');
+          return;
+        }
+        if (req.headers.origin !== undefined && options.operatorHost) {
+          if (!originMatches(req.headers.origin, options.operatorHost)) {
+            sendError(res, 403, 'admin-origin-required');
+            return;
+          }
+        }
+        try {
+          operatorGate.authorize({
+            host: req.headers.host,
+            origin: req.headers.origin,
+            cookieHeader: typeof req.headers.cookie === 'string' ? req.headers.cookie : undefined,
+            csrfToken:
+              typeof req.headers['x-provident-csrf'] === 'string'
+                ? req.headers['x-provident-csrf']
+                : undefined,
+            reauthRequired: true,
+            requiredRoles: ['admin'],
+            requiredScopes: ['operator:security-config'],
+            operation: path,
+          });
+        } catch (err) {
+          if (err instanceof OperatorAuthError) {
+            const status =
+              err.reason === 'admin-auth-required' || err.reason === 'admin-required'
+                ? 401
+                : 403;
+            sendError(res, status, err.reason);
+            return;
+          }
+          throw err;
+        }
+        if (req.method === 'GET' && path === '/_operator/astral/panels') {
+          sendJson(res, 200, { panels: operatorRegistry.listPanels() });
+          return;
+        }
+        if (req.method === 'GET' && path === '/_operator/astral/domain') {
+          sendJson(res, 200, publicStore.getPublicStatus());
+          return;
+        }
+        if (req.method === 'POST' && path === '/_operator/astral/domain') {
+          const body = JSON.parse(await readBody(req)) as { domain?: string };
+          sendJson(res, 200, publicStore.setCustomDomain(body.domain ?? ''));
+          return;
+        }
+        if (req.method === 'GET' && path === '/_operator/astral/tls') {
+          sendJson(res, 200, publicStore.getPublicStatus());
+          return;
+        }
+        if (req.method === 'POST' && path === '/_operator/astral/tls') {
+          const body = JSON.parse(await readBody(req)) as TlsConfig;
+          sendJson(res, 200, publicStore.configureTls(body));
+          return;
+        }
+        if (req.method === 'POST' && path === '/_operator/astral/bridge-config') {
+          JSON.parse((await readBody(req)) || '{}');
+          sendJson(res, 200, {
+            accepted: true,
+            configured: false,
+            note: 'Firmament bridge configuration is a GUI-only operator seam; tunnel is host-owned',
+          });
+          return;
+        }
+        if (path.startsWith('/_operator/astral/encrypted-session')) {
+          sendJson(res, 200, {
+            configured: false,
+            deferred: true,
+            note: 'E2E encrypted-session key lifecycle is open/deferred (firmament.md §7.4)',
+          });
+          return;
+        }
+        if (path.startsWith('/_operator/astral/offline-cache')) {
+          sendJson(res, 200, {
+            supported: false,
+            deferred: true,
+            note: 'Offline fallback cache is deferred in phase 1 (D-AST-08)',
+          });
+          return;
+        }
+        sendError(res, 404, 'unknown operator route');
+        return;
+      }
+
+      // App surface never serves public unit/home/asset routes (AR-04).
+      if (surface === 'app') {
+        if (path === '/mcp') {
+          // handled below (MCP endpoint)
+        } else if (!path.startsWith('/_astral/')) {
+          sendError(res, 404, 'not found');
+          return;
+        }
+      }
+
+      // §5.7 — site-level home at the root path (legacy combined harness only).
+      if (surface !== 'app' && req.method === 'GET' && path === '/') {
         sendJson(res, 200, siteStore.getHome());
         return;
       }
@@ -268,8 +427,8 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
       }
 
       // §5.4/§5.6 — serve a PUBLISHED unit at its slug, or an asset at
-      // `GET /<slug>/<asset-path>`.
-      if (req.method === 'GET' && path !== '/' && !path.startsWith('/_')) {
+      // `GET /<slug>/<asset-path>` (legacy combined harness only).
+      if (surface !== 'app' && req.method === 'GET' && path !== '/' && !path.startsWith('/_')) {
         const segments = path.slice(1).split('/');
         // §5.4.1 — a trailing slash on a unit URL is treated as the unit route.
         if (segments.length === 1 || (segments.length === 2 && segments[1] === '')) {
@@ -288,14 +447,20 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
         const slug = decodeURIComponent(segments[0]);
         const assetPath = segments.slice(1).join('/');
         const asset = assetStore.serveAsset(slug, assetPath);
-        // §7.5 — scan asset content for internal/private references.
-        assertSafeContent(asset.content);
+        // §7.5 — scan asset content for internal/private references. Binary
+        // content is scanned via its UTF-8 view; serving keeps raw bytes.
+        const content = asset.content ?? asset.contentBytes ?? '';
+        if (typeof content === 'string') {
+          assertSafeContent(content);
+        } else {
+          assertSafeContent(Buffer.from(content).toString('utf8'));
+        }
         res.writeHead(200, {
           'Content-Type': asset.contentType ?? 'application/octet-stream',
           // §7.4 — never let the browser sniff a client-controlled content type.
           'X-Content-Type-Options': 'nosniff',
         });
-        res.end(asset.content);
+        res.end(content);
         return;
       }
 
@@ -361,25 +526,6 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
         if (req.method === 'POST' && action === 'site-config') {
           const body = JSON.parse(await readBody(req)) as SiteConfig;
           sendJson(res, 200, siteStore.setConfig(body));
-          return;
-        }
-        // §5.8 — set the custom domain (GUI-only, D4 carve-out).
-        if (req.method === 'POST' && action === 'domain') {
-          const body = JSON.parse(await readBody(req)) as { domain?: string };
-          sendJson(res, 200, publicStore.setCustomDomain(body.domain ?? ''));
-          return;
-        }
-        // §5.8 — configure TLS (GUI-only, D4 carve-out).
-        if (req.method === 'POST' && action === 'tls') {
-          const body = JSON.parse(await readBody(req)) as {
-            mode?: string;
-            certExpiresAt?: string;
-          };
-          sendJson(
-            res,
-            200,
-            publicStore.configureTls(body.mode as TlsMode, body.certExpiresAt),
-          );
           return;
         }
         if (req.method === 'GET' && action === 'units') {
@@ -487,6 +633,14 @@ export function createAstralServer(options: AstralServerOptions = {}): ReturnTyp
       }
       if (err instanceof MalformedPushError) {
         sendError(res, 400, 'malformed request');
+        return;
+      }
+      if (err instanceof HostOriginError) {
+        sendError(res, 403, err.reason);
+        return;
+      }
+      if (err instanceof TlsRequiredError || err instanceof TrustedProxyRefusedError) {
+        sendError(res, 400, err.reason);
         return;
       }
       if (err instanceof MalformedDomainError) {

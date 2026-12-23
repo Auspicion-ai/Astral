@@ -280,6 +280,7 @@ export class HostedUnitStore {
     if (unit.state === 'PUBLISHED') {
       return this.cloneUnit(unit); // no-op success
     }
+    this.assertValidSlug(unit.slug);
     this.assertSlugAvailable(unit.slug, unitId);
     unit.state = 'PUBLISHED';
     return this.cloneUnit(unit);

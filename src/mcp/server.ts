@@ -1,38 +1,31 @@
 /**
- * Astral — Unit D MCP surface (§5.9).
+ * Astral — Unit J unified provisional 15-tool MCP surface (§5.9/§7.8, AR-02).
  *
- * Wraps the Unit A/B/C domain stores (`HostedUnitStore`, `AssetStore`,
- * `SiteStore`, `GraphEditor`, `PublicStore`) and exposes the 13 provisional MCP
- * tools. The 3 GUI-only security-config carve-outs (§7.8) have NO MCP tool and
- * fail with `McpToolNotAvailableError` ("not available via MCP").
- *
- * Each tool wraps the existing domain method and surfaces its behavior
- * (including fail-states: unknown unit → error, stale push → error,
- * path-traversal → error, etc.). `astral_push_graph` / `astral_edit_graph`
- * return the resulting `HostedUnit` (not the `PushResult`).
- *
- * Adversarial hardening (Unit D pass):
- *   - H1 (§7.12): a missing/non-object `graph` arg is rejected with a typed
- *     `MalformedGraphError` BEFORE hashing (previously a raw `TypeError` from
- *     `hashGraph(undefined)`).
- *   - H3 (§5.9): per-tool required-arg presence/type checks run before
- *     dispatch, so a missing/misnamed required arg (e.g. `unitId` instead of
- *     `unit_id`) yields a clear `McpArgumentError` instead of a misleading
- *     domain error.
- *   - H4: a non-string `title` and a non-object `config` are rejected with
- *     `McpArgumentError` rather than stored as-is.
- *   - H5 (§7.8): the carve-out list and the public-serving tool are
- *     single-sourced from `public.ts` (`GUI_ONLY_SECURITY_CONFIG_TOOLS`,
- *     `MCP_PUBLIC_SERVING_TOOLS`) instead of being re-declared here.
+ * Exposes exactly the 15 provisional tools, filtered via tool exposure
+ * metadata. Security-configuration tools are metadata-only GUI-only entries:
+ * omitted from `tools/list` and direct calls return the same non-enumerating
+ * `tool-unknown` error as an unknown tool. `astral_edit_graph` is removed (the
+ * editor domain/HTTP route remains).
  */
-import { AssetStore } from '../domain/assets';
+import { AssetStore, AssetContent } from '../domain/assets';
 import { GraphEditor, hashGraph } from '../domain/editor';
 import { ScopedCredentialVerifier, ScopedCredential } from '../reference/credentials';
 import {
-  GUI_ONLY_SECURITY_CONFIG_TOOLS,
-  MCP_PUBLIC_SERVING_TOOLS,
-  PublicStore,
-} from '../domain/public';
+  BridgeStatus,
+  AstralBridgeService,
+  BridgeReferencePort,
+  validateBridgeTarget,
+  type BridgeTarget,
+} from '../reference/bridge';
+import {
+  ToolExposureMetadata,
+  UnknownMcpToolError,
+  filterMcpExposedTools,
+  resolveToolExposureDefaults,
+  validateToolExposureMetadata,
+} from '../reference/exposure';
+import { PresentationStore } from '../domain/presentation';
+import { PublicStore } from '../domain/public';
 import { SiteStore, SiteConfig } from '../domain/site';
 import { HostedUnitStore } from '../domain/store';
 import {
@@ -42,7 +35,9 @@ import {
   PushRequest,
 } from '../domain/types';
 
-/** Thrown when an MCP call targets a GUI-only security-config tool (§7.8). */
+export { UnknownMcpToolError } from '../reference/exposure';
+
+/** Kept for backwards-compatibility imports; no longer thrown. */
 export class McpToolNotAvailableError extends Error {
   constructor(message = 'Tool not available via MCP') {
     super(message);
@@ -50,20 +45,7 @@ export class McpToolNotAvailableError extends Error {
   }
 }
 
-/** Thrown when an MCP call names an unknown tool. */
-export class UnknownMcpToolError extends Error {
-  constructor(message = 'Unknown MCP tool') {
-    super(message);
-    this.name = 'UnknownMcpToolError';
-  }
-}
-
-/**
- * Thrown when an MCP call supplies a missing, misnamed, or type-invalid
- * required argument (H3, §5.9). Distinct from the domain errors so a caller
- * that passes `unitId` instead of `unit_id` gets a clear validation error
- * rather than a misleading `UnitNotFoundError`.
- */
+/** Thrown when an MCP call supplies a missing, misnamed, or type-invalid arg. */
 export class McpArgumentError extends Error {
   constructor(message = 'Invalid MCP argument') {
     super(message);
@@ -71,68 +53,124 @@ export class McpArgumentError extends Error {
   }
 }
 
-/**
- * The 12 management MCP tools (§5.9). The public-serving tool is single-sourced
- * from `MCP_PUBLIC_SERVING_TOOLS` in `public.ts` (H5).
- */
-const MCP_MANAGEMENT_TOOLS: readonly string[] = [
+/** The exact 15 provisional MCP tools (AR-02). */
+export const MCP_15_TOOLS: readonly string[] = [
   'astral_list_units',
   'astral_get_unit',
   'astral_publish_unit',
   'astral_unpublish_unit',
   'astral_delete_unit',
   'astral_update_metadata',
+  'astral_set_public_presentation',
+  'astral_get_public_presentation',
   'astral_push_graph',
   'astral_upload_asset',
   'astral_list_assets',
   'astral_set_site_config',
   'astral_get_site_config',
-  'astral_edit_graph',
+  'astral_get_public_status',
+  'astral_bridge_status',
 ];
 
-/** The 13 provisional MCP tools (§5.9): management + single-sourced public-serving. */
-const MCP_TOOLS: readonly string[] = [...MCP_MANAGEMENT_TOOLS, ...MCP_PUBLIC_SERVING_TOOLS];
+const SECURITY_CONFIG_TOOLS: readonly string[] = [
+  'astral_set_custom_domain',
+  'astral_configure_tls',
+  'astral_configure_bridge',
+  'astral_configure_offline_cache',
+];
 
-/** Options for constructing an `AstralMcpServer`. */
+function builtInExposureMetadata(): ToolExposureMetadata[] {
+  const exposed: ToolExposureMetadata[] = MCP_15_TOOLS.map((toolName) => ({
+    schemaVersion: 1,
+    toolName,
+    mcpExposed: true,
+    guiOnly: false,
+    adminOnly: false,
+    moduleName: 'astral',
+  }));
+  const hidden: ToolExposureMetadata[] = SECURITY_CONFIG_TOOLS.map((toolName) => ({
+    schemaVersion: 1,
+    toolName,
+    mcpExposed: false,
+    guiOnly: true,
+    adminOnly: false,
+    moduleName: 'astral',
+    group: 'security-config',
+  }));
+  return [...exposed, ...hidden];
+}
+
+export interface McpBridgeService {
+  getStatus(target?: BridgeTarget): BridgeStatus;
+}
+
 export interface AstralMcpServerOptions {
   store?: HostedUnitStore;
   assetStore?: AssetStore;
   siteStore?: SiteStore;
   publicStore?: PublicStore;
+  presentationStore?: PresentationStore;
+  bridgeService?: McpBridgeService;
   graphEditor?: GraphEditor;
   authToken?: string;
   authorizedCredentials?: ScopedCredential[];
   credentialVerifier?: ScopedCredentialVerifier;
+  toolMetadata?: unknown[];
 }
 
-/** The MCP server wrapping the domain stores (§5.9). */
+/** The MCP server wrapping the domain stores (§5.9/§4.5). */
 export class AstralMcpServer {
   private readonly store: HostedUnitStore;
   private readonly assetStore: AssetStore;
   private readonly siteStore: SiteStore;
   private readonly publicStore: PublicStore;
+  private readonly presentationStore: PresentationStore;
+  private readonly bridgeService: McpBridgeService;
   private readonly graphEditor: GraphEditor;
   private readonly authToken?: string;
+  private readonly toolMetadata: Map<string, ToolExposureMetadata>;
+  private readonly exposedTools: string[];
 
   constructor(options: AstralMcpServerOptions = {}) {
     this.store = options.store ?? new HostedUnitStore();
     this.assetStore = options.assetStore ?? new AssetStore(this.store);
     this.siteStore = options.siteStore ?? new SiteStore(this.store);
     this.publicStore = options.publicStore ?? new PublicStore();
+    this.presentationStore = options.presentationStore ?? new PresentationStore(this.store);
+    this.bridgeService =
+      options.bridgeService ??
+      new AstralBridgeService(
+        new BridgeReferencePort({
+          bridgeId: 'astral-bridge',
+          targets: [{ targetId: 'astral', kind: 'provident-app' }],
+        }),
+      );
     this.graphEditor =
       options.graphEditor ?? new GraphEditor(this.store, { authToken: options.authToken });
     this.authToken = options.authToken;
+
+    const metadataList = builtInExposureMetadata();
+    const byName = new Map(metadataList.map((m) => [m.toolName, m]));
+    for (const entry of options.toolMetadata ?? []) {
+      const validated = validateToolExposureMetadata(entry);
+      byName.set(validated.toolName, validated);
+    }
+    for (const record of byName.values()) {
+      resolveToolExposureDefaults(record, record.toolName);
+    }
+    this.toolMetadata = byName;
+    this.exposedTools = filterMcpExposedTools([...byName.values()]).map((t) => t.toolName);
   }
 
-  /** §5.9 — the 13 provisional MCP tools (no carve-outs). */
+  /** §5.9 — the exposed MCP tools after exposure-metadata filtering. */
   listTools(): string[] {
-    return [...MCP_TOOLS];
+    return [...this.exposedTools];
   }
 
   /** §5.9 — dispatch an MCP tool call, returning the raw tool result. */
   callTool(name: string, args: Record<string, unknown> = {}): unknown {
-    if (GUI_ONLY_SECURITY_CONFIG_TOOLS.includes(name)) {
-      throw new McpToolNotAvailableError();
+    if (!this.exposedTools.includes(name)) {
+      throw new UnknownMcpToolError();
     }
     const spec = TOOL_ARG_SPECS[name];
     if (spec) {
@@ -153,15 +191,33 @@ export class AstralMcpServer {
         return this.store.updateMetadata(args.unit_id as string, {
           slug: args.slug as string | undefined,
           title: args.title as string | undefined,
+          visibility: args.visibility as 'public' | 'authenticated' | undefined,
         });
+      case 'astral_set_public_presentation': {
+        const unitId = args.unit_id as string;
+        this.store.get(unitId);
+        this.presentationStore.setPresentation(
+          unitId,
+          args.presentation as Record<string, unknown>,
+        );
+        return this.store.get(unitId);
+      }
+      case 'astral_get_public_presentation': {
+        const unitId = args.unit_id as string;
+        this.store.get(unitId);
+        return this.presentationStore.getPresentation(unitId);
+      }
       case 'astral_push_graph':
         return this.pushGraph(args);
       case 'astral_upload_asset':
         return this.assetStore.uploadAsset(
           args.unit_id as string,
           args.asset_path as string,
-          args.content as string,
-          { contentType: args.content_type as string | undefined },
+          args.content as AssetContent,
+          {
+            contentType: args.content_type as string | undefined,
+            expectedVersion: args.expected_version as number | undefined,
+          },
         );
       case 'astral_list_assets':
         return this.assetStore.listAssets(args.unit_id as string);
@@ -169,14 +225,15 @@ export class AstralMcpServer {
         return this.siteStore.setConfig(args.config as SiteConfig);
       case 'astral_get_site_config':
         return this.siteStore.getConfig();
-      case 'astral_edit_graph':
-        assertGraphObject(args.graph);
-        return this.graphEditor.editGraph(
-          args.unit_id as string,
-          args.graph as ProvidentGraph,
-        ).unit;
       case 'astral_get_public_status':
         return this.publicStore.getPublicStatus();
+      case 'astral_bridge_status': {
+        const target =
+          args.target !== undefined
+            ? validateBridgeTarget(args.target)
+            : undefined;
+        return this.bridgeService.getStatus(target);
+      }
       default:
         throw new UnknownMcpToolError();
     }
@@ -184,9 +241,6 @@ export class AstralMcpServer {
 
   /** §5.2 — push a graph through the store ingestion, returning the unit. */
   private pushGraph(args: Record<string, unknown>): HostedUnit {
-    // H1 (§7.12) — validate the graph is a non-null object BEFORE hashing so a
-    // missing `graph` arg yields a typed `MalformedGraphError`, not a raw
-    // `TypeError` from `hashGraph(undefined)`.
     assertGraphObject(args.graph);
     const graph = args.graph as ProvidentGraph;
     const contentHash =
@@ -210,25 +264,17 @@ export class AstralMcpServer {
   }
 }
 
-/** A required-arg type constraint for the per-tool schema (H3). */
 type ArgType = 'string' | 'number' | 'plain-object';
 
-/** A single required/optional argument spec. */
 interface ArgSpec {
   required?: boolean;
   type?: ArgType;
 }
 
-/** True for a non-null, non-array object (a "plain" object). */
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-/**
- * H3 (§5.9) — validate a tool's required/typed args before dispatch. A missing
- * or misnamed required arg (e.g. `unitId` instead of `unit_id`) throws a clear
- * `McpArgumentError` instead of surfacing a misleading domain error.
- */
 function validateArgs(args: Record<string, unknown>, spec: Record<string, ArgSpec>): void {
   for (const [name, s] of Object.entries(spec)) {
     const v = args[name];
@@ -248,11 +294,6 @@ function validateArgs(args: Record<string, unknown>, spec: Record<string, ArgSpe
   }
 }
 
-/**
- * H1 (§7.12) — assert a graph arg is a non-null object before hashing. The
- * store performs the deeper nodes/edges shape validation; this only guards the
- * hashing step against a missing/non-object graph.
- */
 function assertGraphObject(graph: unknown): asserts graph is ProvidentGraph {
   if (!isPlainObject(graph)) {
     throw new MalformedGraphError();
@@ -261,25 +302,31 @@ function assertGraphObject(graph: unknown): asserts graph is ProvidentGraph {
 
 const UNIT_ID: ArgSpec = { required: true, type: 'string' };
 
-/** Per-tool required/typed argument schemas (H3, §5.9). */
 const TOOL_ARG_SPECS: Record<string, Record<string, ArgSpec>> = {
   astral_get_unit: { unit_id: UNIT_ID },
   astral_publish_unit: { unit_id: UNIT_ID },
   astral_unpublish_unit: { unit_id: UNIT_ID },
   astral_delete_unit: { unit_id: UNIT_ID },
-  astral_update_metadata: { unit_id: UNIT_ID, title: { type: 'string' } },
+  astral_update_metadata: {
+    unit_id: UNIT_ID,
+    title: { type: 'string' },
+    slug: { type: 'string' },
+    visibility: { type: 'string' },
+  },
+  astral_set_public_presentation: {
+    unit_id: UNIT_ID,
+    presentation: { required: true, type: 'plain-object' },
+  },
+  astral_get_public_presentation: { unit_id: UNIT_ID },
   astral_push_graph: {
     unit_id: UNIT_ID,
     revision: { required: true, type: 'number' },
     source_tool: { required: true, type: 'string' },
     title: { type: 'string' },
+    slug: { type: 'string' },
     content_hash: { type: 'string' },
     state: { type: 'string' },
   },
-  // asset_path/content are presence-required only: the asset store already
-  // validates their types and throws a typed `InvalidAssetError` (pinned by
-  // unit-d-mcp tests), so a missing arg yields McpArgumentError here while a
-  // non-string value keeps its existing InvalidAssetError.
   astral_upload_asset: {
     unit_id: UNIT_ID,
     asset_path: { required: true },
@@ -287,5 +334,4 @@ const TOOL_ARG_SPECS: Record<string, Record<string, ArgSpec>> = {
   },
   astral_list_assets: { unit_id: UNIT_ID },
   astral_set_site_config: { config: { required: true, type: 'plain-object' } },
-  astral_edit_graph: { unit_id: UNIT_ID },
 };
