@@ -11,8 +11,9 @@ Historical pass records are archived in the gitignored `archive/` dir.
 **Astral–Firmament stack rulings revision — Units E–K COMPLETE (2026-12-23).**
 - **Proposal/spec gates:** passed with reshapes (`docs/specs/astral-firmament-revision-review.md`); revised specs + unit contracts + supersession map landed.
 - **Units E–J implemented and green:** E (foundation reference layer + scoped push), F (surface split/reserved/hybrid TLS/operator panes), G (guest/visibility/presentation), H (binary content store/public provider), I (bridge/bundle/projection), J (15-tool MCP/exposure metadata/operator panes).
-- **Unit K complete:** `tests/unit-k-integration.test.ts`, `docs/specs/unit-e…j-greens.md`, `docs/specs/unit-k-greens.md`; validation trio green (**764 tests**, typecheck clean, build clean).
+- **Unit K complete:** `tests/unit-k-integration.test.ts`, `docs/specs/unit-e…j-greens.md`, `docs/specs/unit-k-greens.md`; validation trio green (**773 tests**, typecheck clean, build clean).
 - **Deferred local feature picked up (Unit L):** SEO subset implemented locally (robots.txt, sitemap.xml, public metadata/canonical) with no foundation dependency; see `docs/specs/unit-l-seo-greens.md`. Remaining deferred product features stay deferred.
+- **Pinned-contract local alignment (Unit M):** local reference types/constants/helpers aligned to Provident-Node 00be67b/c3e40e1 (`SCOPED_SERVICE_SCOPES`/`ScopedServiceCredential`, `PUBLIC_VIEWER_COOKIE_NAME`/viewer cookie, D-44 public host config resolver, canonical viewer/ingest/scoped limits, content metadata optional fields) while keeping fail-closed reference seams; see `docs/specs/unit-m-pinned-contract-alignment.md`. Production adoption still awaits Node implementation.
 - **L3 design passes (PLAN ONLY, 2026-12-23):** signature/unit-battery/attack-surface plans for foundation-dependent adoption (FR-ASTRAL-11…20 / GAP-11…20) under `docs/design/L3/`; FR-ASTRAL-11…19 contracts are pinned in Provident-Node design corpus commit `00be67b` with production implementation pending, FR-ASTRAL-20 deferred by ruling (see `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`); green implementation awaits foundation work.
 - **Pre-ruling baseline:** Units A–D old contract retained as historical evidence; their superseded TLS/MCP/edit_graph/carve-out assertions were migrated to the revised contract per `docs/specs/astral-revision-supersession-map.md`.
 - **Open/deferred (unchanged phase-1 constraints):** offline fallback cache (deferred, `bridge-cache-unsupported` seam only); E2E encrypted-session key lifecycle (`firmament.md` §7.4, boolean seam only); NAT/mTLS enrollment/lifecycle (§7.3); viewer-scoped realm layout speculative; remaining product features contact form/theming/multi-site/analytics/blog-CMS/Solomon/Augur deferred; foundation gaps GAP-11…20 owned by Provident-Node/Firmament (`docs/defects.md` / `docs/HANDOFF.md`).
@@ -39,6 +40,7 @@ red→green→adversarial→greens cycle. Each unit's contract is
 | **J — 15-tool MCP/exposure/operator panes** | 78 tests written (4 files) | full suite 754 | verified 4 files green; old C/D/F tests migrated | `unit-j-greens.md` | this pass | green |
 | **K — Integration/greens/trio** | integration 5 tests | full suite 754 | deferred seams verified unimplemented | `unit-k-greens.md` | this pass | green |
 | **L — SEO deferred feature** | 10 tests written (red: 9 failed, 1 passed) | full suite 764 | verified | `unit-l-seo-greens.md` | this pass | green |
+| **M — Pinned-contract local alignment** | 9 tests written (red: 9 failed) | full suite 773 | verified | `unit-m-pinned-contract-alignment.md` | this pass | green |
 
 ## OPEN
 

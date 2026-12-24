@@ -37,5 +37,5 @@ FR-ASTRAL-20 remains deferred by accepted ruling. No production code or sibling 
 
 ## Validation status
 
-- Docs-only alignment pass; no source/tests changed. Current baseline remains 764 tests / typecheck / build green.
+- Unit M landed local reference types/constants/helpers aligned to the pinned contracts; baseline is now **773 tests** / typecheck / build green. L3 green adoption implementation still awaits Provident-Node production implementation.
 - Pinned contract status: FR-ASTRAL-11…19 contract-pinned in Provident-Node `00be67b` / production implementation pending; FR-ASTRAL-20 deferred by accepted ruling (D-AST-07/D-AST-08).

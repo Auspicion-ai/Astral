@@ -26,6 +26,12 @@ export interface ContentAssetMetadata {
   updatedAt: string;
   version: number;
   visibility?: 'public' | 'authenticated';
+  cacheControl?: string;
+  sourceModule?: string;
+  ownerAuthorityId?: string;
+  unitRevision?: number;
+  requestId?: string;
+  quarantineRef?: string;
 }
 
 export interface HostedUnitMetadata {
@@ -40,6 +46,11 @@ export interface HostedUnitMetadata {
   updatedAt: string;
   version: number;
   visibility?: 'public' | 'authenticated';
+  presentationRef?: string;
+  publishedAt?: string;
+  deletedAt?: string;
+  publicHost?: string;
+  sourceModule?: string;
 }
 
 function unitMetadata(unit: HostedUnit): HostedUnitMetadata {

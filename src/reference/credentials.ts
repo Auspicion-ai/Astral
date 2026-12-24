@@ -10,6 +10,38 @@ import {
   InsufficientPushScopeError,
   UnauthorizedPushError,
 } from '../domain/types';
+import { SCOPED_SERVICE_SCOPES } from './foundation-contracts';
+
+export { SCOPED_SERVICE_SCOPES } from './foundation-contracts';
+export type { ScopedServiceScope } from './foundation-contracts';
+
+/**
+ * Canonical host-owned credential record shape (Provident-Node D-41; pinned
+ * contract; production implementation pending). Astral reference fixtures use
+ * this shape while raw tokens remain in-memory only for the standalone harness.
+ */
+export interface ScopedServiceCredential {
+  schemaVersion: 1;
+  credentialId: string;
+  tokenHash: string;
+  toolId: string;
+  scopes: readonly string[];
+  createdAt: string;
+  version: number;
+  expiresAt?: string;
+  revokedAt?: string;
+  rotatedFromCredentialId?: string;
+  bridgeIdentityFingerprintRef?: string;
+  label?: string;
+  createdBy?: string;
+  lastUsedAt?: string;
+  requestId?: string;
+}
+export type PublicScopedServiceCredential = Omit<ScopedServiceCredential, 'tokenHash'>;
+export interface ScopedServiceCredentialDecision {
+  toolId: string;
+  scopes: string[];
+}
 
 export interface ScopedCredential {
   token: string;
@@ -81,4 +113,32 @@ export class ScopedCredentialVerifier {
     }
     return { toolId: cred.toolId, scopes: [...cred.scopes] };
   }
+
+  /**
+   * Pinned D-41 transport verification seam: HTTP/MCP Bearer or bridge-mTLS
+   * identity (the reference harness accepts an injected token for all
+   * transports) returns the same `{toolId, scopes}` decision. A supplied
+   * `sourceTool` must equal `credential.toolId`; mismatch refuses
+   * `scope-insufficient` without leaking the token.
+   */
+  verifyTransport(input: {
+    transport: 'http-bearer' | 'mcp-bearer' | 'bridge-mtls';
+    token?: string;
+    sourceTool?: string;
+    bridgeIdentityFingerprint?: string;
+    requiredScope?: string;
+    now?: number;
+  }): ScopedServiceCredentialDecision {
+    const decision = this.verify(
+      input.token as string,
+      input.now ?? Date.now(),
+      input.requiredScope ?? 'astral:push',
+    );
+    if (input.sourceTool !== undefined && input.sourceTool !== decision.toolId) {
+      throw new InsufficientPushScopeError();
+    }
+    return { toolId: decision.toolId, scopes: [...decision.scopes] };
+  }
 }
+
+export const SCOPED_SERVICE_SCOPE_REGISTRY = SCOPED_SERVICE_SCOPES;

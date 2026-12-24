@@ -6,6 +6,12 @@
  * `security-auth` (`GAP-14`); this seam accepts injected validated claims.
  */
 import type { AuthenticatedViewerRef } from './guest';
+import {
+  FOUNDATION_LIMITS,
+  PUBLIC_VIEWER_COOKIE_NAME,
+} from './foundation-contracts';
+
+export { PUBLIC_VIEWER_COOKIE_NAME } from './foundation-contracts';
 
 export class AuthRequiredError extends Error {
   readonly reason = 'auth-required';
@@ -13,6 +19,23 @@ export class AuthRequiredError extends Error {
     super(message);
     this.name = 'AuthRequiredError';
   }
+}
+
+export type AuthenticatedPublicViewerRef = AuthenticatedViewerRef;
+export type OAuthOidcConnectorPort = OAuthOidcConnector;
+
+/** Serialize the canonical public authenticated-viewer session cookie (D-43). */
+export function serializePublicViewerSessionCookie(
+  token: string,
+  options: { secure?: boolean; ttlMs?: number; maxAgeSec?: number } = {},
+): string {
+  const maxAge =
+    options.maxAgeSec ??
+    Math.floor((options.ttlMs ?? FOUNDATION_LIMITS['viewer.sessionTtlMs']) / 1000);
+  return (
+    `${PUBLIC_VIEWER_COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}` +
+    (options.secure ? '; Secure' : '')
+  );
 }
 
 export interface OAuthOidcConnector {

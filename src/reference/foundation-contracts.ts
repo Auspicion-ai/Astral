@@ -10,6 +10,13 @@
 /** Canonical public guest session cookie name (handoff contracts.json). */
 export const GUEST_COOKIE_NAME = 'provident_guest_session';
 
+/** Canonical public authenticated-viewer session cookie name (D-43 / canonical contracts). */
+export const PUBLIC_VIEWER_COOKIE_NAME = 'provident_public_viewer_session';
+
+/** Closed scoped suite service scope registry (D-41 / canonical contracts; phase 1). */
+export const SCOPED_SERVICE_SCOPES = Object.freeze(['astral:push'] as const);
+export type ScopedServiceScope = (typeof SCOPED_SERVICE_SCOPES)[number];
+
 /**
  * Canonical numeric limit/default values (keyed by canonical key string).
  * Values mirror `docs/handoff/2026-12-23-astral-firmament/provident-node/
@@ -116,6 +123,34 @@ export const FOUNDATION_LIMITS: Record<string, number> = {
   'contentStore.usageAlertBytes': 1073741824,
   'contentStore.freeSpaceReserveBytes': 268435456,
   'contentStore.optionalQuotaBytes': 0,
+  'scopedService.tokenMinBytes': 32,
+  'scopedService.tokenMaxBytes': 512,
+  'scopedService.maxCredentials': 1024,
+  'scopedService.credentialRecordMaxBytes': 8192,
+  'scopedService.defaultLifetimeMs': 2592000000,
+  'scopedService.maxLifetimeMs': 7776000000,
+  'scopedService.provisionRatePerMinute': 30,
+  'ingest.maxRequestBytes': 1048576,
+  'ingest.maxResponseBytes': 1048576,
+  'ingest.timeoutMs': 15000,
+  'ingest.maxConcurrentRequests': 64,
+  'ingest.requestsPerSecPerCredential': 50,
+  'ingest.rateBurst': 100,
+  'viewer.sessionTtlMs': 3600000,
+  'viewer.sessionIdleTtlMs': 900000,
+  'viewer.sessionRotationIntervalMs': 900000,
+  'viewer.sessionMaxActive': 1024,
+  'viewer.sessionMaxPerHost': 64,
+  'viewer.sessionOutstandingMax': 1,
+  'viewer.sessionIssueRatePerMinutePerIp': 60,
+  'viewer.sessionIssueBurst': 120,
+  'viewer.requestsPerSecPerSession': 50,
+  'viewer.rateBurst': 100,
+  'viewer.sessionStoreMaxBytes': 4194304,
+  'viewer.sessionRecordMaxBytes': 16384,
+  'viewer.sweepIntervalMs': 60000,
+  'viewer.sweepLimitMax': 256,
+  'viewer.claimMaxBytes': 16384,
 };
 
 /** Convenience accessor for a canonical numeric limit. */
