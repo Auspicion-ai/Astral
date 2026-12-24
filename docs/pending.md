@@ -13,6 +13,7 @@ dir.
 
 | Item | Date | Constraint / revisit condition |
 | --- | --- | --- |
+| **L3 design passes for foundation-dependent adoption (FR-ASTRAL-11…20)** | 2026-12-23 | PLAN ONLY — `docs/design/L3/` contains planned signatures, `*-UT-*` batteries and `*-AV-*` attack surfaces; green implementation awaits Provident-Node/Firmament foundation work. |
 | **Hosted-unit visibility extension (`HostedUnitMetadata.visibility`)** | 2026-12-23 | Foundation gap GAP-12; Astral-local `visibility: 'public'\|'authenticated'` reference field until shared-contracts adds it. |
 | **Scoped suite service credentials + ingestion route capability** | 2026-12-23 | Foundation gaps GAP-11/GAP-13; Astral reference transport-auth seam + `/_astral/push` harness route; production host seam pending. |
 | **OAuth/OIDC connector/claim port + public host config naming** | 2026-12-23 | Foundation gaps GAP-14/GAP-15; Astral fail-closed seams/options. |

@@ -20,6 +20,12 @@ and does not edit sibling source.
 | [FR-ASTRAL-19](FR-ASTRAL-19-bridge-tunnel-admin-authority.md) | GAP-19 | Provident-Node `host-runtime` / `mcp-surface` / `security-auth` (foundation) | BridgePort outbound tunnel/keepalive/static address and admin route/panel authority |
 | [FR-ASTRAL-20](FR-ASTRAL-20-firmament-later-phase-seams.md) | GAP-20 | Provident-Node / Firmament (foundation; deferred/open) | Firmament NAT/mTLS enrollment, E2E encrypted-session key lifecycle, and later-phase offline cache |
 
+## L3 design passes (PLAN ONLY)
+
+Astral-side planned signatures, `*-UT-*` test batteries, and `*-AV-*` attack
+surfaces for adopting these foundation contracts live in `docs/design/L3/`
+(GAP-11…20 → FR-ASTRAL-11…20). Green implementation awaits foundation work.
+
 ## Filing status
 
 All requests are **OPEN** (filed 2026-12-23). They correspond to the approved
