@@ -180,8 +180,8 @@ the route-spelling gap the blind-greens artifact flagged.
 revised contract (`docs/specs/astral.md`, `docs/specs/astral-mvp-design.md`,
 `docs/specs/astral-revision-unit-contracts.md`) is implemented across Units
 E–J, with Unit K verification artifacts (`docs/specs/unit-e…k-greens.md`) and
-the revised phase-1 integration tests. Final validation trio: **754 tests
-passing**, `npm run typecheck` clean, `npm run build` clean.
+the revised phase-1 integration tests. Final validation trio: **764 tests
+passing**, `npm run typecheck` clean, `npm run build` clean. Unit L also implemented the deferred SEO subset locally (robots.txt, sitemap.xml, public metadata/canonical) without any foundation dependency.
 
 Pre-ruling Units A–D remain historical baseline evidence; their superseded
 TLS/TLS-carve-out/13-tool-MCP assertions were migrated to the revised contract

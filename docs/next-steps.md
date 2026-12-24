@@ -11,9 +11,10 @@ Historical pass records are archived in the gitignored `archive/` dir.
 **Astral–Firmament stack rulings revision — Units E–K COMPLETE (2026-12-23).**
 - **Proposal/spec gates:** passed with reshapes (`docs/specs/astral-firmament-revision-review.md`); revised specs + unit contracts + supersession map landed.
 - **Units E–J implemented and green:** E (foundation reference layer + scoped push), F (surface split/reserved/hybrid TLS/operator panes), G (guest/visibility/presentation), H (binary content store/public provider), I (bridge/bundle/projection), J (15-tool MCP/exposure metadata/operator panes).
-- **Unit K complete:** `tests/unit-k-integration.test.ts`, `docs/specs/unit-e…j-greens.md`, `docs/specs/unit-k-greens.md`; validation trio green (**754 tests**, typecheck clean, build clean).
+- **Unit K complete:** `tests/unit-k-integration.test.ts`, `docs/specs/unit-e…j-greens.md`, `docs/specs/unit-k-greens.md`; validation trio green (**764 tests**, typecheck clean, build clean).
+- **Deferred local feature picked up (Unit L):** SEO subset implemented locally (robots.txt, sitemap.xml, public metadata/canonical) with no foundation dependency; see `docs/specs/unit-l-seo-greens.md`. Remaining deferred product features stay deferred.
 - **Pre-ruling baseline:** Units A–D old contract retained as historical evidence; their superseded TLS/MCP/edit_graph/carve-out assertions were migrated to the revised contract per `docs/specs/astral-revision-supersession-map.md`.
-- **Open/deferred (unchanged phase-1 constraints):** offline fallback cache (deferred, `bridge-cache-unsupported` seam only); E2E encrypted-session key lifecycle (`firmament.md` §7.4, boolean seam only); NAT/mTLS enrollment/lifecycle (§7.3); viewer-scoped realm layout speculative; foundation gaps GAP-11…20 owned by Provident-Node/Firmament (`docs/defects.md` / `docs/HANDOFF.md`).
+- **Open/deferred (unchanged phase-1 constraints):** offline fallback cache (deferred, `bridge-cache-unsupported` seam only); E2E encrypted-session key lifecycle (`firmament.md` §7.4, boolean seam only); NAT/mTLS enrollment/lifecycle (§7.3); viewer-scoped realm layout speculative; remaining product features contact form/theming/multi-site/analytics/blog-CMS/Solomon/Augur deferred; foundation gaps GAP-11…20 owned by Provident-Node/Firmament (`docs/defects.md` / `docs/HANDOFF.md`).
 - **Cross-project:** never patch Provident-Node/Firmament from Astral.
 
 ## The implementation units (RCA-5 — delegate PER UNIT)
@@ -36,6 +37,7 @@ red→green→adversarial→greens cycle. Each unit's contract is
 | **I — Bridge/bundle/projection** | 85 tests written (3 files) | full suite 754 | verified 3 files green | `unit-i-greens.md` | this pass | green |
 | **J — 15-tool MCP/exposure/operator panes** | 78 tests written (4 files) | full suite 754 | verified 4 files green; old C/D/F tests migrated | `unit-j-greens.md` | this pass | green |
 | **K — Integration/greens/trio** | integration 5 tests | full suite 754 | deferred seams verified unimplemented | `unit-k-greens.md` | this pass | green |
+| **L — SEO deferred feature** | 10 tests written (red: 9 failed, 1 passed) | full suite 764 | verified | `unit-l-seo-greens.md` | this pass | green |
 
 ## OPEN
 

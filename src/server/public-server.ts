@@ -104,6 +104,30 @@ function sendError(res: ServerResponse, status: number, message: string, extraHe
   sendJson(res, status, { error: message }, extraHeaders);
 }
 
+function escapeXml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function sendText(
+  res: ServerResponse,
+  status: number,
+  contentType: string,
+  body: string,
+): void {
+  res.writeHead(status, {
+    'Content-Type': contentType,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
 function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   if (!header) return out;
@@ -207,6 +231,9 @@ export function createAstralPublicServer(
   const guestSessions =
     options.guestSessionStore ??
     new GuestSessionStore({ secure: false });
+  const seoOrigin = options.publicHost
+    ? `https://${options.publicHost}`
+    : undefined;
 
   return createServer(async (req, res) => {
     try {
@@ -242,6 +269,35 @@ export function createAstralPublicServer(
         path.startsWith('/.well-known/')
       ) {
         sendError(res, 404, 'not found');
+        return;
+      }
+
+      // SEO public resources (deferred SEO feature, implemented locally).
+      if (path === '/robots.txt') {
+        const lines = ['User-agent: *', 'Allow: /'];
+        if (seoOrigin) lines.push(`Sitemap: ${seoOrigin}/sitemap.xml`);
+        sendText(res, 200, 'text/plain; charset=utf-8', lines.join('\n') + '\n');
+        return;
+      }
+      if (path === '/sitemap.xml') {
+        const publicUnits = store
+          .list()
+          .filter(
+            (u) => u.state === 'PUBLISHED' && (u.visibility ?? 'public') === 'public',
+          )
+          .sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+        const locs = [
+          seoOrigin ? `${seoOrigin}/` : '/',
+          ...publicUnits.map((u) =>
+            seoOrigin ? `${seoOrigin}/${u.slug}` : `/${u.slug}`,
+          ),
+        ];
+        const body =
+          '<?xml version="1.0" encoding="UTF-8"?>' +
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+          locs.map((loc) => `<url><loc>${escapeXml(loc)}</loc></url>`).join('') +
+          '</urlset>';
+        sendText(res, 200, 'application/xml; charset=utf-8', body);
         return;
       }
 
@@ -321,7 +377,9 @@ export function createAstralPublicServer(
           });
         } else {
           const presentation = presentationStore.getPresentation(unit.unitId);
-          const projected = renderPublicProjection(sanitized, presentation);
+          const projected = renderPublicProjection(sanitized, presentation, {
+            origin: seoOrigin,
+          });
           sendHtml(res, 200, projected.html, { ...projected.headers, ...extra });
         }
         return;

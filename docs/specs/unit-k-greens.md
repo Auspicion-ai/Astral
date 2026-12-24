@@ -10,8 +10,9 @@
 - **Deferred verification:** offline fallback cache remains phase-1
   `bridge-cache-unsupported`; E2E encrypted-session key lifecycle is a boolean
   seam only; viewer-scoped realm layout absent; `astral_configure_offline_cache`
-  is metadata-only and not registered.
-- **Validation trio:** `npm test` green (754 tests), `npm run typecheck` clean,
+  is metadata-only and not registered. SEO (Unit L) moved from deferred to
+  implemented locally; see `docs/specs/unit-l-seo-greens.md`.
+- **Validation trio:** `npm test` green (764 tests), `npm run typecheck` clean,
   `npm run build` clean.
 - **Foundation gaps:** GAP-11…20 remain recorded in `docs/defects.md` /
   `docs/HANDOFF.md` Round 2 (cross-project; no sibling source edited); GAP-1…10

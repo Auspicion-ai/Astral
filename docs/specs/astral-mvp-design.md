@@ -208,7 +208,7 @@ unblocked.
 | Offline fallback cache | DEFERRED phase 1; later phase option 1 (opt-in, encrypted, GUI-only) per D-AST-08 |
 | End-to-end encrypted session key-lifecycle contract details | SEPARATE contract (D-AST-07); key-lifecycle design open (`firmament.md` §7.4) |
 | Viewer-scoped realm layout record | SPECULATIVE future foundation-contract feature (D-AST-04) |
-| SEO | DEFERRED |
+| SEO | IMPLEMENTED (Unit L, 2026-12-23; additive local feature; §8.2 resolved) |
 | Contact-form handler | DEFERRED |
 | Solomon (cross-instance search) | DEFERRED |
 | Augur fan-out (event backbone) | DEFERRED |
@@ -406,8 +406,11 @@ The exact route spellings, methods, auth and error mapping are pinned in
 - Public: `GET /` (server-rendered sanitized public home HTML; JSON home via
   `Accept: application/json` or `?format=json`), `GET /<slug>` (public
   projection HTML), `GET /<slug>.json` (sanitized projection data),
-  `GET /<slug>/<asset-path>` (PUBLISHED-only; nosniff; cache policy). Reserved
-  paths never fall through to unit/asset serving.
+  `GET /<slug>/<asset-path>` (PUBLISHED-only; nosniff; cache policy),
+  `GET /robots.txt` and `GET /sitemap.xml` (SEO; see §8.2). Reserved
+  paths never fall through to unit/asset serving. Public unit HTML carries a
+  sanitized `<meta name="description">` from the unit title/slug and a
+  `<link rel="canonical">` when the public host/origin is configured.
 - Management/push (`/_astral/*`, Bearer auth): `POST /_astral/push`,
   `GET /_astral/public-status` (read-only), `GET /_astral/units`,
   `GET /_astral/units/<unitId>`, `POST /_astral/units/<unitId>/publish|unpublish|
@@ -902,12 +905,20 @@ key lifecycle remains an open design item (`firmament.md` §7.4).
 resolve NAT keepalive/reconnect/static-address and mTLS enrollment details
 (`firmament.md` §7.3).
 
-### 8.2 SEO (DEFERRED)
-**Gap.** Search-engine optimization (metadata, sitemaps, structured data) is
+### 8.2 SEO — IMPLEMENTED (Unit L, 2026-12-23)
+**Gap.** Search-engine optimization (metadata, sitemaps, structured data) was
 deferred.
-**Cost.** Business sites may rank less well in search engines without SEO.
-**Benefit.** Keeps the minimal scope small; SEO is additive and does not change
-the core hosting contract.
+**Resolution.** The additive local SEO subset is implemented without any
+foundation dependency: public `GET /robots.txt` (`text/plain`,
+`User-agent: *`, `Allow: /`, and `Sitemap: https://<publicHost>/sitemap.xml`
+when a public host is configured); public `GET /sitemap.xml`
+(`application/xml`, `<urlset>` with home and PUBLISHED **public** units only,
+XML-escaped, deterministic slug order; authenticated-only/draft/unpublished/
+deleted units and titles are excluded; relative locations when no public host is
+configured); and sanitized public unit HTML `<meta name="description">` +
+`<link rel="canonical">` (canonical only when public origin configured).
+`sitemap.xml` is a reserved public slug. No foundation ask is needed; structured
+data beyond this additive subset remains optional future work.
 
 ### 8.3 Contact-form handler (DEFERRED)
 **Gap.** A contact-form handler (form submission + delivery) is deferred.

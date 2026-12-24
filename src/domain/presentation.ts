@@ -180,6 +180,7 @@ export interface PublicProjectionOutput {
 export function renderPublicProjection(
   unit: HostedUnit,
   presentation?: PublicPresentationConfig,
+  options: { origin?: string } = {},
 ): PublicProjectionOutput {
   const mode = presentation?.mode ?? 'stage-only';
   const allowedKinds = presentation?.allowedNodeKinds;
@@ -206,13 +207,20 @@ export function renderPublicProjection(
     })
     .join('');
   const title = sanitizeHtml(unit.title ?? unit.slug);
+  const description = escapeAttr(unit.title ?? unit.slug);
+  const canonical = options.origin
+    ? `<link rel="canonical" href="${escapeAttr(
+        `${options.origin.replace(/\/$/, '')}/${unit.slug}`,
+      )}">`
+    : '';
   const themeMeta =
     mode === 'minimal' && presentation?.themeTokens
       ? `<meta name="astral-theme-tokens" content="${escapeAttr(
           JSON.stringify(presentation.themeTokens),
         )}">`
       : '';
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">${themeMeta}<title>${title}</title></head><body><main class="public-projection" data-presentation="${mode}">${nodes}</main></body></html>`;
+  const seoMeta = `<meta name="description" content="${description}">${canonical}`;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">${seoMeta}${themeMeta}<title>${title}</title></head><body><main class="public-projection" data-presentation="${mode}">${nodes}</main></body></html>`;
   return {
     html,
     headers: {

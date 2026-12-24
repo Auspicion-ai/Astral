@@ -383,6 +383,7 @@ export class HostedUnitStore {
       'static',
       'favicon.ico',
       'robots.txt',
+      'sitemap.xml',
     ]);
     if (
       slug.trim() !== slug ||

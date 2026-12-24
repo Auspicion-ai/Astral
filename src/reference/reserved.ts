@@ -22,6 +22,7 @@ export const RESERVED_PUBLIC_ROOTS: readonly string[] = [
   'static',
   'favicon.ico',
   'robots.txt',
+  'sitemap.xml',
 ];
 
 export const RESERVED_ROUTE_PREFIXES: readonly string[] = [

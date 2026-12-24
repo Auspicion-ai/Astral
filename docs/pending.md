@@ -27,6 +27,7 @@ dir.
 
 | Item | Date | Resolution |
 | --- | --- | --- |
+| **SEO (deferred product feature)** | 2026-12-23 | **IMPLEMENTED (Unit L):** local additive robots.txt/sitemap.xml/public meta description+canonical; no foundation dependency; see `docs/specs/astral-mvp-design.md` §8.2 and `docs/specs/unit-l-seo-greens.md`. |
 | **Astral–Firmament rulings reconciliation (Units E–K)** | 2026-12-23 | **IMPLEMENTED 2026-12-23:** Units E–J implemented, Unit K verification; 754 tests / typecheck / build green; old contract tests migrated; foundation gaps GAP-11…20 remain cross-project handoff items. |
 | **MCP surface (D4)** — the exact MCP tool set per tool is not locked. The provisional 15-tool table in `docs/specs/astral-mvp-design.md` §5.9 governs until the revised Unit J finalizes it (decision MCP-SURFACE-DEFERRED, revised per D-AST-10). | 2026-08-31; revised 2026-12-23 | **SUPERSEDED/REOPENED (2026-12-23):** the old Unit D 13-tool surface + distinct "not available via MCP" behavior was superseded by D-AST-10/AR-02; the revised provisional 15-tool surface with exposure metadata + non-enumerating `tool-unknown` is implemented in Unit J (2026-12-23) and verified by `docs/specs/unit-j-greens.md`. |
 | **Push-to-DELETED semantics** — a push targeting a DELETED unit id is pinned as rejected (not resurrected). | 2026-08-31 | Finalized in Unit A: `DeletedUnitPushError` (§7.11) rejects the push; the DELETED unit is not resurrected. Tested in `tests/unit-a-push.test.ts`. |

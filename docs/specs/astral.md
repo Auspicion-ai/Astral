@@ -498,6 +498,14 @@ gains a rich authoring path. Emerald gains a hosting/publishing target.
 **Parity.** Page export/manage UI on the GUI; export/manage MCP tools on the
 MCP surface. No carve-out on this edge (`docs/integration-matrix.md` §5).
 
+### 5.4a SEO (local additive serving feature — resolved)
+Public serving exposes `GET /robots.txt` and `GET /sitemap.xml` plus sanitized
+unit-page SEO metadata (`<meta name="description">`, optional canonical link)
+for PUBLISHED public units only; see `astral-mvp-design.md` §8.2 and
+`docs/specs/unit-l-seo-greens.md`. This is an Astral-local additive feature
+with no foundation dependency; remaining deferred product features are listed in
+`astral-mvp-design.md` §4/§8.
+
 ### 5.4 #8 — Solomon ↔ Astral (search, `SOLOMON`, PLANNED; DEFERRED in the minimal pass)
 
 **Mechanism.** Solomon links and searches across Astral instances
