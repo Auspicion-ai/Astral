@@ -1,8 +1,8 @@
 # L3 design — Declared authenticated module HTTP ingestion route
 
-- **Status:** PLAN ONLY — **green implementation awaits foundation work** (FR-ASTRAL-13 / GAP-13).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-13 / GAP-13).
 - **Date:** 2026-12-23
-- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/` FR-ASTRAL-13, `docs/defects.md` GAP-13, `docs/specs/astral-revision-unit-contracts.md`.
+- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-13, `docs/defects.md` GAP-13, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/server/index.ts` (`POST /_astral/push`, app/operator surfaces), `src/server/hosts.ts` (host separation), `src/mcp/server.ts` (push graph), `src/domain/store.ts` (precedence/hash).
 - **Dependencies / consumers:** Provident-Node `host-runtime` FR-ASTRAL-13 + FR-ASTRAL-11 credentials. Consumers: suite push tools, host route class, MCP/bridge parity.
 
@@ -11,26 +11,40 @@
 This L3 pass plans Astral-side function signatures, validation/refusal/log
 contracts, and test seams for adopting the foundation contract requested by
 **FR-ASTRAL-13 (GAP-13)**. No production code changes in this pass; the
-standalone reference adapter/seam remains current until the owning foundation
+standalone reference adapter/seam remains current until the Provident-Node production implementation
 lands. Astral does not edit sibling source.
 
 ## 2. Planned TypeScript-style signatures
 
 ```ts
-export interface IngestionRouteRegistration {
-  schemaVersion: 1; routeId: string; moduleName: 'astral'; path: string;
-  methods: readonly ['POST']; auth: 'scoped-suite-credential' | 'bridge-mtls';
-  maxBodyBytes: number; timeoutMs: number;
+export interface ModuleIngestionProviderPort {
+  ingest(input: {
+    schemaVersion: 1;
+    moduleName: string;
+    operation: 'pushGraph';
+    credentialRef: string;
+    body: unknown;
+  }): Promise<Outcome<{
+    state: 'applied' | 'noop' | 'stale' | 'conflict';
+    revision?: number;
+    contentHash?: string;
+    detailRef?: string;
+  }>>;
 }
-export interface NormalizedPushHttpRequest {
-  schemaVersion: string; unitId: string; graph: ProvidentGraph;
-  state: 'PUBLISHED' | 'DRAFT'; contentHash?: string; revision: number;
-  slug?: string; title?: string; visibility?: UnitVisibility; sourceTool: string;
-  transportCredential: VerifiedToolCredential;
+export interface HostIngestionRoute {
+  readonly pathClass: 'POST /channel/ingest/<module>/<operation>';
+  readonly surface: 'app' | 'operator'; // never public/guest/authenticated-viewer
+  readonly operation: 'pushGraph';
+  readonly limits: {
+    maxRequestBytes: number; maxResponseBytes: number; timeoutMs: number;
+    maxConcurrentRequests: number; requestsPerSecPerCredential: number; rateBurst: number;
+  };
 }
-export interface IngestionRoutePort {
-  registerRoute(registration: IngestionRouteRegistration): Promise<Outcome<{ routeId: string }>>;
-  handlePush(request: NormalizedPushHttpRequest): Promise<Outcome<PushResult>>;
+export interface IngestionRouteHostPort {
+  dispatchIngestion(input: {
+    schemaVersion: 1; moduleName: string; operation: 'pushGraph';
+    credentialRef: string; body: unknown;
+  }): Promise<Outcome<{ state: string; revision?: number; contentHash?: string; detailRef?: string }>>;
 }
 export function mapIngestionRefusal(error: unknown): Outcome<never>;
 ```

@@ -1,6 +1,6 @@
 # L3 unit tests — Firmament NAT/mTLS enrollment, encrypted-session lifecycle, later offline cache
 
-- **Status:** PLAN ONLY — green implementation awaits foundation work (FR-ASTRAL-20 / GAP-20).
+- **Status:** PLAN ONLY — deferred by accepted ruling D-AST-07/D-AST-08; phase-1 seams pinned, later-phase contract open (FR-ASTRAL-20 / GAP-20).
 - **Companion:** [`design.md`](./design.md), [`attack-surface.md`](./attack-surface.md).
 - **Harness/fixtures:** deterministic injected clock; fake foundation ports returning success/typed refusals/throws; fixed IDs/digests/bytes; secret sentinels (`secret-token-sentinel`, `PRIVATE KEY` sentinel); no network/real filesystem/real keys.
 

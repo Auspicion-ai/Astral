@@ -1,8 +1,8 @@
 # L3 design — Firmament NAT/mTLS enrollment, encrypted-session lifecycle, later offline cache
 
-- **Status:** PLAN ONLY — **green implementation awaits foundation work** (FR-ASTRAL-20 / GAP-20).
+- **Status:** PLAN ONLY — deferred by accepted ruling D-AST-07/D-AST-08; phase-1 seams pinned, later-phase contract open (FR-ASTRAL-20 / GAP-20).
 - **Date:** 2026-12-23
-- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/` FR-ASTRAL-20, `docs/defects.md` GAP-20, `docs/specs/astral-revision-unit-contracts.md`.
+- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-20, `docs/defects.md` GAP-20, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/reference/bridge.ts` (`encryptedSession:false` seam, `bridge-cache-unsupported`), `src/reference/operator-panes.ts` deferred panels, `tests/unit-k-integration.test.ts` deferred assertions.
 - **Dependencies / consumers:** Firmament contract (`firmament.md` §7.3–§7.4, D-AST-07/08) + Provident-Node host-runtime FR-ASTRAL-20. Consumers: host bridge, operator panes, MCP read-only status, future cache/session adapters.
 

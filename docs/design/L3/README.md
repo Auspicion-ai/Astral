@@ -3,21 +3,24 @@
 These L3 design passes plan Astral-side function signatures, unit-test batteries,
 and attack-surface coverage for **GAP-11…GAP-20** (filed as
 **FR-ASTRAL-11…FR-ASTRAL-20** in `docs/foundation-requests/`). They are
-**PLAN ONLY**: green implementation waits for the owning Provident-Node/Firmament
-contract to land. No production code or sibling source is changed.
+**PLAN ONLY**: the contracts for FR-ASTRAL-11…19 are pinned in Provident-Node
+commit `00be67b` (D-33…D-44; see
+`docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`), but Node production
+implementation is pending; green implementation waits for that implementation.
+FR-ASTRAL-20 remains deferred by accepted ruling. No production code or sibling source is changed.
 
 | Component | FR / GAP | Status |
 | --- | --- | --- |
-| [auth-scoped-credentials](auth-scoped-credentials/design.md) | FR-ASTRAL-11 / GAP-11 | PLAN ONLY — blocked on foundation |
-| [hosted-unit-visibility](hosted-unit-visibility/design.md) | FR-ASTRAL-12 / GAP-12 | PLAN ONLY — blocked on foundation |
-| [ingestion-route](ingestion-route/design.md) | FR-ASTRAL-13 / GAP-13 | PLAN ONLY — blocked on foundation |
-| [oauth-oidc-viewer](oauth-oidc-viewer/design.md) | FR-ASTRAL-14 / GAP-14 | PLAN ONLY — blocked on foundation |
-| [public-host-config](public-host-config/design.md) | FR-ASTRAL-15 / GAP-15 | PLAN ONLY — blocked on foundation |
-| [hybrid-tls](hybrid-tls/design.md) | FR-ASTRAL-16 / GAP-16 | PLAN ONLY — blocked on foundation |
-| [content-store-public](content-store-public/design.md) | FR-ASTRAL-17 / GAP-17 | PLAN ONLY — blocked on foundation |
-| [signed-bundles](signed-bundles/design.md) | FR-ASTRAL-18 / GAP-18 | PLAN ONLY — blocked on foundation |
-| [bridge-admin-authority](bridge-admin-authority/design.md) | FR-ASTRAL-19 / GAP-19 | PLAN ONLY — blocked on foundation |
-| [firmament-later-phase](firmament-later-phase/design.md) | FR-ASTRAL-20 / GAP-20 | PLAN ONLY — blocked on foundation |
+| [auth-scoped-credentials](auth-scoped-credentials/design.md) | FR-ASTRAL-11 / GAP-11 | CONTRACT PINNED — production implementation pending |
+| [hosted-unit-visibility](hosted-unit-visibility/design.md) | FR-ASTRAL-12 / GAP-12 | CONTRACT PINNED — production implementation pending |
+| [ingestion-route](ingestion-route/design.md) | FR-ASTRAL-13 / GAP-13 | CONTRACT PINNED — production implementation pending |
+| [oauth-oidc-viewer](oauth-oidc-viewer/design.md) | FR-ASTRAL-14 / GAP-14 | CONTRACT PINNED — production implementation pending |
+| [public-host-config](public-host-config/design.md) | FR-ASTRAL-15 / GAP-15 | CONTRACT PINNED — production implementation pending |
+| [hybrid-tls](hybrid-tls/design.md) | FR-ASTRAL-16 / GAP-16 | CONTRACT PINNED — production implementation pending |
+| [content-store-public](content-store-public/design.md) | FR-ASTRAL-17 / GAP-17 | CONTRACT PINNED — production implementation pending |
+| [signed-bundles](signed-bundles/design.md) | FR-ASTRAL-18 / GAP-18 | CONTRACT PINNED — production implementation pending |
+| [bridge-admin-authority](bridge-admin-authority/design.md) | FR-ASTRAL-19 / GAP-19 | CONTRACT PINNED — production implementation pending |
+| [firmament-later-phase](firmament-later-phase/design.md) | FR-ASTRAL-20 / GAP-20 | DEFERRED by accepted ruling (D-AST-07/D-AST-08) — phase-1 seams pinned; later contract open |
 
 ## Battery ID prefixes
 
@@ -34,4 +37,5 @@ contract to land. No production code or sibling source is changed.
 
 ## Validation status
 
-- Docs-only pass; no source/tests changed. Current baseline remains 764 tests / typecheck / build green.
+- Docs-only alignment pass; no source/tests changed. Current baseline remains 764 tests / typecheck / build green.
+- Pinned contract status: FR-ASTRAL-11…19 contract-pinned in Provident-Node `00be67b` / production implementation pending; FR-ASTRAL-20 deferred by accepted ruling (D-AST-07/D-AST-08).

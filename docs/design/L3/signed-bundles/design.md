@@ -1,8 +1,8 @@
 # L3 design — Signed-bundle installer, trust persistence, artifact store, combined assembly
 
-- **Status:** PLAN ONLY — **green implementation awaits foundation work** (FR-ASTRAL-18 / GAP-18).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-18 / GAP-18).
 - **Date:** 2026-12-23
-- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/` FR-ASTRAL-18, `docs/defects.md` GAP-18, `docs/specs/astral-revision-unit-contracts.md`.
+- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-18, `docs/defects.md` GAP-18, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/domain/bundle.ts` (`BundleReferenceVerifier`, `BundleTrustStore`, `BundleInstaller`), `src/domain/astral-bundle.ts` (manifest builder/projection).
 - **Dependencies / consumers:** Provident-Node `module-system`/`security-auth`/`packaging` FR-ASTRAL-18. Consumers: operator-origin/stdio installer, trust store persistence, artifact store, combined app assembly/admission.
 

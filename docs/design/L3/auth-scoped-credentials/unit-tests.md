@@ -1,6 +1,6 @@
 # L3 unit tests — Scoped suite service credentials adoption
 
-- **Status:** PLAN ONLY — green implementation awaits foundation work (FR-ASTRAL-11 / GAP-11).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; production implementation pending — green adoption awaits foundation implementation (FR-ASTRAL-11 / GAP-11).
 - **Companion:** [`design.md`](./design.md), [`attack-surface.md`](./attack-surface.md).
 - **Harness/fixtures:** deterministic injected clock; fake foundation ports returning success/typed refusals/throws; fixed IDs/digests/bytes; secret sentinels (`secret-token-sentinel`, `PRIVATE KEY` sentinel); no network/real filesystem/real keys.
 

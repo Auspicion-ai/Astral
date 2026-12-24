@@ -1,8 +1,8 @@
 # L3 design — Hosted unit visibility on metadata/public provider
 
-- **Status:** PLAN ONLY — **green implementation awaits foundation work** (FR-ASTRAL-12 / GAP-12).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-12 / GAP-12).
 - **Date:** 2026-12-23
-- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/` FR-ASTRAL-12, `docs/defects.md` GAP-12, `docs/specs/astral-revision-unit-contracts.md`.
+- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-12, `docs/defects.md` GAP-12, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/domain/types.ts` (`UnitVisibility`), `src/domain/store.ts` (push/update/serve), `src/reference/content.ts` (`HostedUnitMetadata`, provider), `src/server/public-server.ts` (`canSeeUnit`/listings/sitemap).
 - **Dependencies / consumers:** Provident-Node `shared-contracts`/`content-store` FR-ASTRAL-12. Consumers: content-store metadata, public provider, management update, public renderer/routes/sitemap.
 

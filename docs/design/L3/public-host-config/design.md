@@ -1,8 +1,8 @@
 # L3 design — Public listener/env/CLI and host configuration naming
 
-- **Status:** PLAN ONLY — **green implementation awaits foundation work** (FR-ASTRAL-15 / GAP-15).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-15 / GAP-15).
 - **Date:** 2026-12-23
-- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/` FR-ASTRAL-15, `docs/defects.md` GAP-15, `docs/specs/astral-revision-unit-contracts.md`.
+- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-15, `docs/defects.md` GAP-15, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/server/hosts.ts` (`validateHostSeparation`, `hostMatches`, `originMatches`), `src/server/index.ts` options, `src/server/public-server.ts`.
 - **Dependencies / consumers:** Provident-Node `host-runtime`/`shared-contracts` FR-ASTRAL-15. Consumers: host-runtime config loader, Astral server options adapter, operator/public/app surfaces.
 
@@ -11,27 +11,29 @@
 This L3 pass plans Astral-side function signatures, validation/refusal/log
 contracts, and test seams for adopting the foundation contract requested by
 **FR-ASTRAL-15 (GAP-15)**. No production code changes in this pass; the
-standalone reference adapter/seam remains current until the owning foundation
+standalone reference adapter/seam remains current until the Provident-Node production implementation
 lands. Astral does not edit sibling source.
 
 ## 2. Planned TypeScript-style signatures
 
 ```ts
-export interface HostSeparationConfig {
-  publicHost: string; appHost: string; operatorHost: string;
-  publicPort?: number; appPort?: number; operatorPort?: number;
+export interface HostOriginEndpoint { scheme: string; host: string; port: number; }
+export interface HostOrigins { app: HostOriginEndpoint; operator: HostOriginEndpoint; public: HostOriginEndpoint; }
+export interface PublicHostConfig {
+  publicHost: string;
+  publicPort?: number;
+  publicBindHost?: string;
+  origins: HostOrigins;
+  env: { host: 'PROVIDENT_PUBLIC_HOST'; port: 'PROVIDENT_PUBLIC_PORT'; bind: 'PROVIDENT_PUBLIC_BIND' };
+  cli: { host: '--public-host'; port: '--public-port'; bind: '--public-bind' };
+  defaults: { origin: 'http://public.localhost:3779'; bind: '127.0.0.1' };
 }
-export interface HostConfigNaming {
-  env: { publicHost: string; appHost: string; operatorHost: string; publicPort?: string; appPort?: string; operatorPort?: string };
-  cli: { publicHost: string; appHost: string; operatorHost: string };
-  defaults: Partial<HostSeparationConfig>;
-}
-export function resolveHostConfig(input: {
+export function resolvePublicHostConfig(input: {
   env?: Record<string, string | undefined>;
   cli?: Record<string, string | undefined>;
-  file?: Partial<HostSeparationConfig>;
-}): Outcome<HostSeparationConfig>;
-export function validateHostSeparation(config: Partial<HostSeparationConfig>): Outcome<HostSeparationConfig>;
+  file?: Partial<PublicHostConfig>;
+}): Outcome<PublicHostConfig>;
+export function validateHostSeparation(config: Partial<HostOrigins>): Outcome<HostOrigins>;
 ```
 
 ## 3. State, invariants, validation order, refusals and logging

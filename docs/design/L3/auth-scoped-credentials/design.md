@@ -1,8 +1,8 @@
 # L3 design — Scoped suite service credentials adoption
 
-- **Status:** PLAN ONLY — **green implementation awaits foundation work** (FR-ASTRAL-11 / GAP-11).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-11 / GAP-11).
 - **Date:** 2026-12-23
-- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/` FR-ASTRAL-11, `docs/defects.md` GAP-11, `docs/specs/astral-revision-unit-contracts.md`.
+- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-11, `docs/defects.md` GAP-11, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/reference/credentials.ts` (`ScopedCredentialVerifier`), `src/domain/store.ts` (`authenticatePush`), `src/server/index.ts` (`POST /_astral/push`), `src/mcp/server.ts` (`astral_push_graph`).
 - **Dependencies / consumers:** Provident-Node `security-auth` FR-ASTRAL-11. Consumers: push HTTP/MCP/bridge adapters, operator credential provisioning UI (GUI-only), audit/log redaction.
 
@@ -11,36 +11,47 @@
 This L3 pass plans Astral-side function signatures, validation/refusal/log
 contracts, and test seams for adopting the foundation contract requested by
 **FR-ASTRAL-11 (GAP-11)**. No production code changes in this pass; the
-standalone reference adapter/seam remains current until the owning foundation
+standalone reference adapter/seam remains current until the Provident-Node production implementation
 lands. Astral does not edit sibling source.
 
 ## 2. Planned TypeScript-style signatures
 
 ```ts
-export interface SuiteServiceCredential {
-  token: string;
+export interface ScopedServiceCredential {
+  schemaVersion: 1;
+  credentialId: string;
+  tokenHash: string; // one-way hash only; never returned by lookup/logged/echoed
   toolId: string;
-  scopes: readonly string[];
-  expiresAt?: number;
+  scopes: readonly string[]; // closed scopedServiceScopes; phase 1 includes 'astral:push'
+  createdAt: string;
+  version: number;
+  expiresAt?: string;
+  revokedAt?: string;
+  rotatedFromCredentialId?: string;
+  bridgeIdentityFingerprintRef?: string;
+  label?: string;
+  createdBy?: string;
+  lastUsedAt?: string;
+  requestId?: string;
 }
-export interface VerifiedToolCredential { toolId: string; scopes: readonly string[]; expiresAt?: number; }
-export interface ScopedCredentialPort {
+export type PublicScopedServiceCredential = Omit<ScopedServiceCredential, 'tokenHash'>;
+export interface ScopedServiceCredentialDecision { toolId: string; scopes: readonly string[]; }
+export interface ScopedServiceCredentialPort {
   verifyTransport(input: {
-    transport: 'bearer' | 'mcp' | 'bridge-mtls';
-    token?: string;
-    sourceTool?: string;
-    bridgeIdentity?: { commonName?: string; spiffeId?: string };
+    transport: 'http-bearer' | 'mcp-bearer' | 'bridge-mtls';
+    token?: string; // Authorization: Bearer only; body/query/cookie never authority
+    bridgeIdentityFingerprint?: string; // maps to the registered credential record
+    sourceTool?: string; // must equal credential.toolId else scope-insufficient
     requiredScope?: string;
     now?: number;
-  }): Outcome<VerifiedToolCredential>;
+  }): Outcome<ScopedServiceCredentialDecision>;
 }
-export interface SuiteCredentialProvisioningPort {
-  provision(input: { toolId: string; scopes: string[]; expiresAt?: number }): Promise<Outcome<SuiteServiceCredential>>;
-  revoke(input: { token?: string; credentialId?: string }): Promise<Outcome<{ revoked: boolean }>>;
-  rotate(input: { credentialId: string; scopes?: string[]; expiresAt?: number }): Promise<Outcome<SuiteServiceCredential>>;
+export interface ScopedServiceCredentialProvisioningPort {
+  provision(input: { toolId: string; scopes: string[]; expiresAt?: string }): Promise<Outcome<{ credentialId: string; tokenSecret: string }>>;
+  rotate(input: { credentialId: string; scopes?: string[]; expiresAt?: string }): Promise<Outcome<{ credentialId: string; tokenSecret: string; rotatedFromCredentialId: string }>>;
+  revoke(input: { credentialId: string; reason?: string }): Promise<Outcome<PublicScopedServiceCredential>>;
 }
-export function normalizeSuiteScopes(input: unknown): Outcome<readonly string[]>;
-export function credentialMatchesTool(input: { credential: VerifiedToolCredential; sourceTool: unknown }): Outcome<true>;
+export function verifyScopedServiceCredential(input: unknown): Outcome<ScopedServiceCredentialDecision>;
 ```
 
 ## 3. State, invariants, validation order, refusals and logging

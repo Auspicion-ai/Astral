@@ -1,8 +1,8 @@
 # L3 design — Binary content store, FileAccessEvent/reconstruction, public provider
 
-- **Status:** PLAN ONLY — **green implementation awaits foundation work** (FR-ASTRAL-17 / GAP-17).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-17 / GAP-17).
 - **Date:** 2026-12-23
-- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/` FR-ASTRAL-17, `docs/defects.md` GAP-17, `docs/specs/astral-revision-unit-contracts.md`.
+- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-17, `docs/defects.md` GAP-17, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/domain/assets.ts` (`AssetStore`), `src/reference/content.ts` (`ContentAssetReferenceStore`, `PublicContentProviderReference`), `src/server/public-server.ts` asset serving.
 - **Dependencies / consumers:** Provident-Node `content-store`/`host-runtime` FR-ASTRAL-17 + FR-ASTRAL-12 visibility. Consumers: public asset route/provider, management asset tools, host FileAccessEvent/reconstruction.
 
@@ -11,26 +11,31 @@
 This L3 pass plans Astral-side function signatures, validation/refusal/log
 contracts, and test seams for adopting the foundation contract requested by
 **FR-ASTRAL-17 (GAP-17)**. No production code changes in this pass; the
-standalone reference adapter/seam remains current until the owning foundation
+standalone reference adapter/seam remains current until the Provident-Node production implementation
 lands. Astral does not edit sibling source.
 
 ## 2. Planned TypeScript-style signatures
 
 ```ts
 export interface ContentAssetStorePort {
-  putAsset(input: { unitId: string; path: string; content: Uint8Array; contentType: string; expectedVersion?: number }): Promise<Outcome<ContentAssetMetadata>>;
-  getAsset(input: { unitId: string; path: string; includeContent?: boolean }): Promise<Outcome<ContentAssetMetadata & { content?: Uint8Array }>>;
-  listAssets(input: { unitId: string }): Promise<Outcome<ContentAssetMetadata[]>>;
-  withdrawAsset(input: { unitId: string; path: string; expectedVersion?: number }): Promise<Outcome<ContentAssetMetadata>>;
+  readUnit(input: { unitId: string; context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<HostedUnitMetadata>>;
+  writeUnit(input: { unit: HostedUnitMetadata; expectedVersion?: number; context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<HostedUnitMetadata>>;
+  listUnits(input: { context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<HostedUnitMetadata[]>>;
+  readPresentation(input: { unitId: string; context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<PublicPresentationConfig>>;
+  writePresentation(input: { presentation: PublicPresentationConfig; expectedVersion?: number; context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<PublicPresentationConfig>>;
+  putAsset(input: { unitId: string; assetPath: string; content: Uint8Array; contentType: string; expectedVersion?: number; context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<ContentAssetMetadata>>;
+  readAsset(input: { unitId: string; assetPath: string; includeBytes?: boolean; context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<{ metadata: ContentAssetMetadata; bytes?: Uint8Array }>>;
+  listAssets(input: { unitId: string; context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<ContentAssetMetadata[]>>;
+  withdrawAsset(input: { unitId: string; assetPath: string; expectedVersion?: number; context: VerifiedCallerContext | HostSubsystemContext }): Promise<Outcome<ContentAssetMetadata>>;
 }
 export interface PublicContentProviderPort {
-  listPublicUnits(input: { viewer: PublicViewerContext }): Promise<Outcome<HostedUnitMetadata[]>>;
-  getPublicUnit(input: { unitIdOrSlug: string; viewer: PublicViewerContext }): Promise<Outcome<PublicUnitProjection>>;
-  getPublicAsset(input: { slug: string; path: string; viewer: PublicViewerContext }): Promise<Outcome<ServedAsset>>;
-  getPresentation(input: { unitId: string }): Promise<Outcome<PublicPresentationConfig>>;
+  listPublishedUnits(input: { viewer: PublicViewerContext }): Promise<Outcome<HostedUnitMetadata[]>>;
+  readPublishedUnit(input: { slugOrUnitId: string; viewer: PublicViewerContext }): Promise<Outcome<PublicUnitProjection>>;
+  readPublicPresentation(input: { unitId: string; viewer: PublicViewerContext }): Promise<Outcome<PublicPresentationConfig>>;
+  listPublicAssets(input: { unitId: string; viewer: PublicViewerContext }): Promise<Outcome<ContentAssetMetadata[]>>;
 }
-export interface FileAccessEventAppender {
-  append(input: { context: HostSubsystemContext; event: FileAccessEvent }): Promise<Outcome<{ receipt: DurabilityReceipt }>>;
+export interface FileAccessEventPort {
+  append(context: HostSubsystemContext, event: FileAccessEvent): Promise<Outcome<{ receipt: DurabilityReceipt }>>;
 }
 ```
 

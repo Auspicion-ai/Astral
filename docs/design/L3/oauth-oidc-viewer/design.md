@@ -1,8 +1,8 @@
 # L3 design — OAuth/OIDC connector validation and authenticated-viewer claims
 
-- **Status:** PLAN ONLY — **green implementation awaits foundation work** (FR-ASTRAL-14 / GAP-14).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-14 / GAP-14).
 - **Date:** 2026-12-23
-- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/` FR-ASTRAL-14, `docs/defects.md` GAP-14, `docs/specs/astral-revision-unit-contracts.md`.
+- **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-14, `docs/defects.md` GAP-14, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/reference/viewer-auth.ts` (`OAuthOidcConnector`, fail-closed `authenticateNonGuest`), `src/reference/guest.ts` (guest authority), `src/server/public-server.ts`, `src/reference/operator-panes.ts`.
 - **Dependencies / consumers:** Provident-Node `security-auth`/`host-runtime` FR-ASTRAL-14. Consumers: public viewer gate, operator/privileged gate, guest/cookie/session lifecycle.
 
@@ -11,27 +11,47 @@
 This L3 pass plans Astral-side function signatures, validation/refusal/log
 contracts, and test seams for adopting the foundation contract requested by
 **FR-ASTRAL-14 (GAP-14)**. No production code changes in this pass; the
-standalone reference adapter/seam remains current until the owning foundation
+standalone reference adapter/seam remains current until the Provident-Node production implementation
 lands. Astral does not edit sibling source.
 
 ## 2. Planned TypeScript-style signatures
 
 ```ts
-export interface AuthenticatedViewerClaims {
-  principalRef: string; issuer: string; audience: string; subject: string;
-  scopes: readonly string[]; roles: readonly string[];
-  issuedAt?: number; expiresAt: number; nonce?: string;
+export interface AuthenticatedPublicViewerRef {
+  principalRef: string;
+  issuer: string;
+  subject: string;
+  roles: readonly string[];
+  scopes: readonly string[]; // never grants operator/admin authority without operator gate
+  expiresAt: number;
 }
-export interface OAuthOidcConnector {
-  name: string;
-  buildAuthorizationUrl?(input: { state: string; nonce: string; redirectUri: string }): string;
-  exchangeCode?(input: { code: string; state: string; nonce?: string; redirectUri: string; now?: number }): Promise<Outcome<AuthenticatedViewerClaims>>;
-  validateToken?(input: { token: string; now?: number }): Outcome<AuthenticatedViewerClaims>;
+export interface OAuthOidcConnectorPort {
+  beginLogin?(input: { providerId: string; returnPath: string; browserSessionKey: string }): Outcome<{ stateHandle: string; redirectUrl: string }>;
+  completeCallback?(input: { providerId: string; code: string; state: string; now?: number }): Promise<Outcome<AuthenticatedPublicViewerRef>>;
+  validate(input: {
+    issuer: string; audience: string; token: string; claims: unknown;
+    nonce?: string; state?: string; now?: number;
+  }): Outcome<AuthenticatedPublicViewerRef>;
+}
+export interface PublicViewerSession {
+  schemaVersion: 1; viewerSessionId: string; principalRef: string; issuer: string; subject: string;
+  publicHost: string; roles: readonly string[]; scopes: readonly string[]; tokenHash: string;
+  createdAt: string; expiresAt: string; lastSeenAt: string;
+  state: 'active' | 'rotated' | 'revoked' | 'expired'; version: number;
+  rotatedFromTokenHash?: string; rotatedAt?: string; revokedAt?: string; ipHash?: string; requestId?: string;
+}
+export interface PublicViewerAuthState {
+  schemaVersion: 1; stateId: string; stateHash: string; nonceHash: string;
+  codeChallenge: string; codeChallengeHash: string; verifierHash: string;
+  browserSessionKey: string; providerId: string; returnPath: string;
+  createdAt: string; expiresAt: string; state: 'pending' | 'consumed' | 'expired' | 'revoked'; version: number;
 }
 export interface ViewerAuthPort {
-  authenticate(input: { token?: string; host: string; origin?: string; now?: number }): Outcome<PublicViewerContext>;
+  completeCallback(input: { providerId: string; code: string; state: string; now?: number }): Promise<Outcome<{ session: PublicViewerSession; token: string; cookie: string }>>;
+  authenticate(input: { token?: string; host: string; now?: number }): Outcome<PublicViewerSession>;
+  logout(input: { token: string }): Promise<Outcome<{ revoked: boolean }>>;
 }
-export function mapClaimsToViewer(claims: AuthenticatedViewerClaims): Outcome<PublicViewerContext>;
+export function mapClaimsToViewer(claims: AuthenticatedPublicViewerRef): Outcome<AuthenticatedPublicViewerRef>;
 ```
 
 ## 3. State, invariants, validation order, refusals and logging

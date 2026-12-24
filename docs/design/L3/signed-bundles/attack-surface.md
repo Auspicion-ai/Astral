@@ -1,6 +1,6 @@
 # L3 attack surface — Signed-bundle installer, trust persistence, artifact store, combined assembly
 
-- **Status:** PLAN ONLY — green implementation awaits foundation work (FR-ASTRAL-18 / GAP-18).
+- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; production implementation pending — green adoption awaits foundation implementation (FR-ASTRAL-18 / GAP-18).
 - **Companion:** [`design.md`](./design.md), [`unit-tests.md`](./unit-tests.md).
 - **Trust boundary / assets:** Astral process and foundation port boundary; credentials/keys/certificates, unit/content metadata, TLS listener, bundle trust/artifact store, bridge/operator authority, public/app/operator origin separation and cache/session seams.
 - **Attacker capabilities / preconditions:** untrusted network caller (guest/authenticated/operator-origin spoof), hostile module/bundle/config/asset input, compromised persisted artifact/state, malformed port response, or misconfigured deployment. No attacker is assumed to have the host OS or a valid unexpired trusted credential unless stated.

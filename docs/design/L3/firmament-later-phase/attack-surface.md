@@ -1,6 +1,6 @@
 # L3 attack surface — Firmament NAT/mTLS enrollment, encrypted-session lifecycle, later offline cache
 
-- **Status:** PLAN ONLY — green implementation awaits foundation work (FR-ASTRAL-20 / GAP-20).
+- **Status:** PLAN ONLY — deferred by accepted ruling D-AST-07/D-AST-08; phase-1 seams pinned, later-phase contract open (FR-ASTRAL-20 / GAP-20).
 - **Companion:** [`design.md`](./design.md), [`unit-tests.md`](./unit-tests.md).
 - **Trust boundary / assets:** Astral process and foundation port boundary; credentials/keys/certificates, unit/content metadata, TLS listener, bundle trust/artifact store, bridge/operator authority, public/app/operator origin separation and cache/session seams.
 - **Attacker capabilities / preconditions:** untrusted network caller (guest/authenticated/operator-origin spoof), hostile module/bundle/config/asset input, compromised persisted artifact/state, malformed port response, or misconfigured deployment. No attacker is assumed to have the host OS or a valid unexpired trusted credential unless stated.
