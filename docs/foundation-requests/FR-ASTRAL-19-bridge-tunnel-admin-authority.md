@@ -3,7 +3,7 @@
 - **Filed:** 2026-12-23
 - **Owner requested:** Provident-Node `host-runtime` / `mcp-surface` / `security-auth` (foundation)
 - **Gap:** GAP-19 (`docs/defects.md`; `docs/HANDOFF.md` Round 2)
-- **Priority / status:** P1 — required for D-AST-06 bridge deployment and D-AST-10 operator panes — **OPEN FEATURE REQUEST** (filed; not implemented in the foundation)
+- **Priority / status:** P1 — required for D-AST-06 bridge deployment and D-AST-10 operator panes — **CONTRACT PINNED — PRODUCTION IMPLEMENTATION PENDING** (Provident-Node design corpus, commit `00be67b`; see [PROVIDENT-NODE-DISPOSITION.md](PROVIDENT-NODE-DISPOSITION.md); not yet implemented in production)
 - **Related:** D-AST-06; D-39/D-40 (`astral-firmament-extensions.md`); `docs/defects.md` GAP-19; `docs/specs/astral.md` §4.4–§4.5/§6.8–§6.9/§6.16–§6.17
 
 ## 1. Use case
@@ -38,3 +38,10 @@ Astral does not patch the foundation and keeps the standalone reference adapter/
 - Preserve phase-1 fail-closed behavior and existing reference-adapter shapes where possible; new fields/shapes are additive/versioned or explicitly refusal-pinned.
 - Do not implement later-phase deferred items ahead of their contracts (see FR-ASTRAL-20 for GAP-20).
 - Do not edit sibling-tool source from Astral; this filing is the handoff artifact for the owning project.
+
+## 7. Provident-Node disposition (2026-12-24)
+
+- **Ruling:** D-39/D-40 (accepted 2026-12-23; see `../Provident-Node/strata/L1/reviews/astral-firmament-rulings.md` and `astral-gap-decisions.md`).
+- **What updated:** `BridgePort`/`BridgeTarget`/`BridgeStatus`/`BridgeConfigRecord` live-or-fail/no phase-1 cache/vault refs; `AdminRoutePanelPort` operator-origin registry, `ToolExposureMetadata`, default MCP `modulePort`; cases `SC-IT-59/60/61`, `HR-IT-52/53`, `MCP-IT-46/49`, `MS-IT-61`, `SEC-IT-57`, `BSU-IT-62/63`, `FND-IT-44`, `OH-IT-71`.
+- **Still open:** Provident-Node bridge subsystem/admin registry/tool exposure production implementation.
+- **Status:** Contract pinned in the Provident-Node design corpus; production implementation pending. No part of this FR was rejected.

@@ -3,7 +3,7 @@
 - **Filed:** 2026-12-23
 - **Owner requested:** Provident-Node `security-auth` (foundation)
 - **Gap:** GAP-11 (`docs/defects.md`; `docs/HANDOFF.md` Round 2)
-- **Priority / status:** P1 — blocks production authenticated suite push/ingestion per D-AST-09 — **OPEN FEATURE REQUEST** (filed; not implemented in the foundation)
+- **Priority / status:** P1 — blocks production authenticated suite push/ingestion per D-AST-09 — **CONTRACT PINNED — PRODUCTION IMPLEMENTATION PENDING** (Provident-Node design corpus, commit `00be67b`; see [PROVIDENT-NODE-DISPOSITION.md](PROVIDENT-NODE-DISPOSITION.md); not yet implemented in production)
 - **Related:** D-AST-09; `docs/specs/astral.md` §6.1–§6.3/§6.10–§6.11; `docs/defects.md` GAP-11; `docs/handoff/2026-12-23-astral-firmament/provident-node/strata/L2/shared-contracts/interface.md`
 
 ## 1. Use case
@@ -38,3 +38,10 @@ Astral does not patch the foundation and keeps the standalone reference adapter/
 - Preserve phase-1 fail-closed behavior and existing reference-adapter shapes where possible; new fields/shapes are additive/versioned or explicitly refusal-pinned.
 - Do not implement later-phase deferred items ahead of their contracts (see FR-ASTRAL-20 for GAP-20).
 - Do not edit sibling-tool source from Astral; this filing is the handoff artifact for the owning project.
+
+## 7. Provident-Node disposition (2026-12-24)
+
+- **Ruling:** D-41 (accepted 2026-12-23; see `../Provident-Node/strata/L1/reviews/astral-firmament-rulings.md` and `astral-gap-decisions.md`).
+- **What updated:** Canonical `ScopedServiceCredential`/`scopedServiceScopes`/`scopedService.*` limits/fault points; security-auth/host-runtime/mcp-surface/module-system design contracts; guide `docs/guides/suite-services.md`; cases `SC-IT-63`, `SEC-IT-58`, `HR-IT-51`, `MS-IT-62`, `MCP-IT-47/48`, `EJ-IT-78`.
+- **Still open:** Provident-Node production credential store/provisioning/verification/Bearer+bridge-mTLS implementation and release.
+- **Status:** Contract pinned in the Provident-Node design corpus; production implementation pending. No part of this FR was rejected.

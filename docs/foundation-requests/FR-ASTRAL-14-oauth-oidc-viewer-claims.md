@@ -3,7 +3,7 @@
 - **Filed:** 2026-12-23
 - **Owner requested:** Provident-Node `security-auth` / `host-runtime` (foundation)
 - **Gap:** GAP-14 (`docs/defects.md`; `docs/HANDOFF.md` Round 2)
-- **Priority / status:** P1 — required for non-guest viewer access per D-AST-02 — **OPEN FEATURE REQUEST** (filed; not implemented in the foundation)
+- **Priority / status:** P1 — required for non-guest viewer access per D-AST-02 — **CONTRACT PINNED — PRODUCTION IMPLEMENTATION PENDING** (Provident-Node design corpus, commit `00be67b`; see [PROVIDENT-NODE-DISPOSITION.md](PROVIDENT-NODE-DISPOSITION.md); not yet implemented in production)
 - **Related:** D-AST-02; `docs/specs/astral.md` §4.1.1–§4.1.2/§6.13–§6.15; `docs/defects.md` GAP-14
 
 ## 1. Use case
@@ -38,3 +38,10 @@ Astral does not patch the foundation and keeps the standalone reference adapter/
 - Preserve phase-1 fail-closed behavior and existing reference-adapter shapes where possible; new fields/shapes are additive/versioned or explicitly refusal-pinned.
 - Do not implement later-phase deferred items ahead of their contracts (see FR-ASTRAL-20 for GAP-20).
 - Do not edit sibling-tool source from Astral; this filing is the handoff artifact for the owning project.
+
+## 7. Provident-Node disposition (2026-12-24)
+
+- **Ruling:** D-43 (accepted 2026-12-23; see `../Provident-Node/strata/L1/reviews/astral-firmament-rulings.md` and `astral-gap-decisions.md`).
+- **What updated:** `OAuthOidcConnectorPort`, `AuthenticatedPublicViewerRef`, `PublicViewerSession`, single-use `PublicViewerAuthState`, `provident_public_viewer_session`, `/auth/viewer/*`, fail-closed refusals/redaction; cases `SC-IT-65`, `SEC-IT-55`, `HR-IT-54`, `BSU-IT-64`, `RC-IT-73..75`; guide `docs/guides/public-hosting.md`.
+- **Still open:** Provident-Node connector validation/viewer routes/session/auth-state production implementation.
+- **Status:** Contract pinned in the Provident-Node design corpus; production implementation pending. No part of this FR was rejected.

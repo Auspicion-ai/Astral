@@ -3,7 +3,7 @@
 - **Filed:** 2026-12-23
 - **Owner requested:** Provident-Node `host-runtime` (foundation)
 - **Gap:** GAP-16 (`docs/defects.md`; `docs/HANDOFF.md` Round 2)
-- **Priority / status:** P1 — required for direct VPS TLS and verified trusted-proxy mode (D-AST-03/D-34) — **OPEN FEATURE REQUEST** (filed; not implemented in the foundation)
+- **Priority / status:** P1 — required for direct VPS TLS and verified trusted-proxy mode (D-AST-03/D-34) — **CONTRACT PINNED — PRODUCTION IMPLEMENTATION PENDING** (Provident-Node design corpus, commit `00be67b`; see [PROVIDENT-NODE-DISPOSITION.md](PROVIDENT-NODE-DISPOSITION.md); not yet implemented in production)
 - **Related:** D-AST-03; D-34 (`astral-firmament-extensions.md`); `docs/defects.md` GAP-16; `docs/specs/astral.md` §4.4/§6.14/§6.17
 
 ## 1. Use case
@@ -37,3 +37,10 @@ Astral does not patch the foundation and keeps the standalone reference adapter/
 - Preserve phase-1 fail-closed behavior and existing reference-adapter shapes where possible; new fields/shapes are additive/versioned or explicitly refusal-pinned.
 - Do not implement later-phase deferred items ahead of their contracts (see FR-ASTRAL-20 for GAP-20).
 - Do not edit sibling-tool source from Astral; this filing is the handoff artifact for the owning project.
+
+## 7. Provident-Node disposition (2026-12-24)
+
+- **Ruling:** D-34 (accepted 2026-12-23; see `../Provident-Node/strata/L1/reviews/astral-firmament-rulings.md` and `astral-gap-decisions.md`).
+- **What updated:** Host-owned TLS/ACME/SNI/trusted-proxy contracts/design, vault cert refs only, `tls-required` no-plaintext assurance, `tls.*` limits/refusals; cases `SC-IT-54`, `HR-IT-50`, `SEC-IT-56`, `PKG-IT-43/45`.
+- **Still open:** Provident-Node TLS listener/ACME/SNI/trusted-proxy production implementation and operator panes.
+- **Status:** Contract pinned in the Provident-Node design corpus; production implementation pending. No part of this FR was rejected.

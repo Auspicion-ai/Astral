@@ -3,7 +3,7 @@
 - **Filed:** 2026-12-23
 - **Owner requested:** Provident-Node `host-runtime` / `shared-contracts` (foundation; coordinator gap)
 - **Gap:** GAP-15 (`docs/defects.md`; `docs/HANDOFF.md` Round 2)
-- **Priority / status:** P2 — blocks production configuration of the public host/listener from a pinned contract — **OPEN FEATURE REQUEST** (filed; not implemented in the foundation)
+- **Priority / status:** P2 — blocks production configuration of the public host/listener from a pinned contract — **CONTRACT PINNED — PRODUCTION IMPLEMENTATION PENDING** (Provident-Node design corpus, commit `00be67b`; see [PROVIDENT-NODE-DISPOSITION.md](PROVIDENT-NODE-DISPOSITION.md); not yet implemented in production)
 - **Related:** D-AST-03/D-33; `docs/defects.md` GAP-15; handoff `shared-contracts/detailed-plan.md` coordinator gap
 
 ## 1. Use case
@@ -37,3 +37,10 @@ Astral does not patch the foundation and keeps the standalone reference adapter/
 - Preserve phase-1 fail-closed behavior and existing reference-adapter shapes where possible; new fields/shapes are additive/versioned or explicitly refusal-pinned.
 - Do not implement later-phase deferred items ahead of their contracts (see FR-ASTRAL-20 for GAP-20).
 - Do not edit sibling-tool source from Astral; this filing is the handoff artifact for the owning project.
+
+## 7. Provident-Node disposition (2026-12-24)
+
+- **Ruling:** D-44 (accepted 2026-12-23; see `../Provident-Node/strata/L1/reviews/astral-firmament-rulings.md` and `astral-gap-decisions.md`).
+- **What updated:** Pinned default `http://public.localhost:3779`/bind `127.0.0.1`, `PROVIDENT_PUBLIC_*`, `--public-*`, `publicHost`/`publicPort`/`publicBindHost`, `HostOrigins.public`, precedence/separation/status; cases `SC-IT-66`, `HR-IT-55`, `PKG-IT-46`; guides `docs/guides/public-hosting.md`/`astral-foundation-extensions.md`.
+- **Still open:** Provident-Node config/CLI/listener/status production implementation.
+- **Status:** Contract pinned in the Provident-Node design corpus; production implementation pending. No part of this FR was rejected.

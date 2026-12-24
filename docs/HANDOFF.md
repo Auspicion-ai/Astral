@@ -65,6 +65,8 @@ standalone harness and records foundation ownership here.
 | **GAP-19** | Provident-Node (`host-runtime`/`mcp-surface`/`security-auth`) | `BridgePort` outbound tunnel/keepalive/static address and `AdminRoutePanelPort` authority/dispatch absent from handoff. | `BridgeReferencePort` state/status adapter + `OperatorPaneReferenceRegistry`; no tunnel/network code.  Filed as `docs/foundation-requests/FR-ASTRAL-19-bridge-tunnel-admin-authority.md`. |
 | **GAP-20** | Provident-Node/Firmament (open/deferred) | NAT keepalive/mTLS enrollment (`firmament.md` §7.3); E2E encrypted-session key lifecycle (`firmament.md` §7.4); later-phase offline cache (D-AST-08). | `bridge-cache-unsupported`/`encryptedSession` boolean seams only; tracked in `docs/pending.md`.  Filed as `docs/foundation-requests/FR-ASTRAL-20-firmament-later-phase-seams.md`. |
 
+**Disposition (2026-12-24):** all GAP-11…19 foundation requests have **contracts pinned in the Provident-Node design corpus** (commit `00be67b`, D-33…D-44) with canonical records/ports/limits/refusals/cookies/ProfileLayout entries, per-component L2/L3 contracts and test/attack cases; **production implementation in Provident-Node is still pending** (no Node release claims these features). GAP-20 remains **deferred by accepted ruling** D-AST-07/D-AST-08, not rejected. No FR was rejected. See `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md` and each FR's §7 disposition.
+
 **Astral-internal resolved gap:** GAP-21 — revised contract import dropped
 GAP-3/5/6/7/8/9 pins and `docs/specs/firmament.md`; restored/adapted in the
 2026-12-23 spec-reconciliation unit (AR-09).

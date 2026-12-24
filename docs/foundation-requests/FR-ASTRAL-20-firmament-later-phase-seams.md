@@ -3,7 +3,7 @@
 - **Filed:** 2026-12-23
 - **Owner requested:** Provident-Node / Firmament (foundation; deferred/open)
 - **Gap:** GAP-20 (`docs/defects.md`; `docs/HANDOFF.md` Round 2)
-- **Priority / status:** P2/P3 — explicitly deferred/open phase-1 contracts; needed before production bridge/offline features — **OPEN FEATURE REQUEST** (filed; not implemented in the foundation)
+- **Priority / status:** P2/P3 — explicitly deferred/open phase-1 contracts; needed before production bridge/offline features — **DEFERRED BY ACCEPTED RULING** (D-AST-07/D-AST-08; phase-1 seams pinned in Provident-Node design corpus; see [PROVIDENT-NODE-DISPOSITION.md](PROVIDENT-NODE-DISPOSITION.md); later-phase contract open)
 - **Related:** D-AST-06/D-AST-07/D-AST-08; `docs/specs/firmament.md` §7.3–§7.5; `docs/defects.md` GAP-20; `docs/pending.md`
 
 ## 1. Use case
@@ -37,3 +37,10 @@ Astral does not patch the foundation and keeps the standalone reference adapter/
 - Preserve phase-1 fail-closed behavior and existing reference-adapter shapes where possible; new fields/shapes are additive/versioned or explicitly refusal-pinned.
 - Do not implement later-phase deferred items ahead of their contracts (see FR-ASTRAL-20 for GAP-20).
 - Do not edit sibling-tool source from Astral; this filing is the handoff artifact for the owning project.
+
+## 7. Provident-Node disposition (2026-12-24)
+
+- **Ruling:** Deferred by accepted ruling D-AST-07/D-AST-08 (not rejected); phase-1 seams are pinned in the Provident-Node design corpus: `encryptedSession:boolean` only, no cache storage/records/limits, cache requests `bridge-cache-unsupported`.
+- **What updated:** Phase-1 seam contract in `shared-contracts`/`host-runtime`/`security-auth`/`mcp-surface`/`module-system`/`packaging`; cases `SC-IT-59`, `HR-IT-52`, `MCP-IT-49`, `MS-IT-61`, `OH-IT-71`.
+- **Still open:** NAT/mTLS enrollment/rotation/revocation, E2E encrypted-session key lifecycle/handoff/recovery, and later-phase offline cache contract (separate later-phase decisions/contracts in `Suite-Design/docs/specs/firmament.md` §7.3–§7.5 and `docs/pending.md`).
+- **Status:** Deferred by accepted ruling — Astral should keep its existing phase-1 fail-closed seam and not implement later-phase cache/key lifecycle ahead of the contract.
