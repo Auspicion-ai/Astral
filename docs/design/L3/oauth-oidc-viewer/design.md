@@ -1,6 +1,6 @@
 # L3 design — OAuth/OIDC connector validation and authenticated-viewer claims
 
-- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-14 / GAP-14).
+- **Status:** ADOPTED (Unit N) — local Provident-Node implementation exercised; production npm release pending (FR-ASTRAL-14 / GAP-14).
 - **Date:** 2026-12-23
 - **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-14, `docs/defects.md` GAP-14, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/reference/viewer-auth.ts` (`OAuthOidcConnector`, fail-closed `authenticateNonGuest`), `src/reference/guest.ts` (guest authority), `src/server/public-server.ts`, `src/reference/operator-panes.ts`.

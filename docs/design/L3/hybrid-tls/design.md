@@ -1,6 +1,6 @@
 # L3 design — Native TLS/ACME/SNI/cert-vault and trusted-proxy adoption
 
-- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-16 / GAP-16).
+- **Status:** ADOPTED (Unit N) — local Provident-Node implementation exercised; production npm release pending (FR-ASTRAL-16 / GAP-16).
 - **Date:** 2026-12-23
 - **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-16, `docs/defects.md` GAP-16, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/domain/public.ts` (`TlsConfig`, `TlsStatus`, `PublicStore.configureTls`, `validateTrustedProxyRequest`), operator `/_operator/astral/tls`, MCP read-only status.

@@ -1,6 +1,6 @@
 # L3 unit tests — BridgePort outbound tunnel/static address and admin route/panel authority
 
-- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; production implementation pending — green adoption awaits foundation implementation (FR-ASTRAL-19 / GAP-19).
+- **Status:** ADOPTED (Unit N) — local Provident-Node implementation exercised; production npm release pending (FR-ASTRAL-19 / GAP-19).
 - **Companion:** [`design.md`](./design.md), [`attack-surface.md`](./attack-surface.md).
 - **Harness/fixtures:** deterministic injected clock; fake foundation ports returning success/typed refusals/throws; fixed IDs/digests/bytes; secret sentinels (`secret-token-sentinel`, `PRIVATE KEY` sentinel); no network/real filesystem/real keys.
 

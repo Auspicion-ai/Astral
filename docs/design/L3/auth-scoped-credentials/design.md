@@ -1,6 +1,6 @@
 # L3 design — Scoped suite service credentials adoption
 
-- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-11 / GAP-11).
+- **Status:** ADOPTED (Unit N) — local Provident-Node implementation exercised; production npm release pending (FR-ASTRAL-11 / GAP-11).
 - **Date:** 2026-12-23
 - **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-11, `docs/defects.md` GAP-11, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/reference/credentials.ts` (`ScopedCredentialVerifier`), `src/domain/store.ts` (`authenticatePush`), `src/server/index.ts` (`POST /_astral/push`), `src/mcp/server.ts` (`astral_push_graph`).

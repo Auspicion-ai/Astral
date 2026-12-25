@@ -1,6 +1,6 @@
 # L3 design — Public listener/env/CLI and host configuration naming
 
-- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-15 / GAP-15).
+- **Status:** ADOPTED (Unit N) — local Provident-Node implementation exercised; production npm release pending (FR-ASTRAL-15 / GAP-15).
 - **Date:** 2026-12-23
 - **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-15, `docs/defects.md` GAP-15, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/server/hosts.ts` (`validateHostSeparation`, `hostMatches`, `originMatches`), `src/server/index.ts` options, `src/server/public-server.ts`.

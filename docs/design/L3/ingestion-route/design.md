@@ -1,6 +1,6 @@
 # L3 design — Declared authenticated module HTTP ingestion route
 
-- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-13 / GAP-13).
+- **Status:** ADOPTED (Unit N) — local Provident-Node implementation exercised; production npm release pending (FR-ASTRAL-13 / GAP-13).
 - **Date:** 2026-12-23
 - **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-13, `docs/defects.md` GAP-13, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/server/index.ts` (`POST /_astral/push`, app/operator surfaces), `src/server/hosts.ts` (host separation), `src/mcp/server.ts` (push graph), `src/domain/store.ts` (precedence/hash).

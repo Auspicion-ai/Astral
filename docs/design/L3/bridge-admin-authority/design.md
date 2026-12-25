@@ -1,6 +1,6 @@
 # L3 design — BridgePort outbound tunnel/static address and admin route/panel authority
 
-- **Status:** PLAN ONLY — contract pinned in Provident-Node commit `00be67b`; **production implementation pending** — green adoption awaits foundation implementation (FR-ASTRAL-19 / GAP-19).
+- **Status:** ADOPTED (Unit N) — local Provident-Node implementation exercised; production npm release pending (FR-ASTRAL-19 / GAP-19).
 - **Date:** 2026-12-23
 - **Companion:** [`unit-tests.md`](./unit-tests.md), [`attack-surface.md`](./attack-surface.md), `docs/foundation-requests/PROVIDENT-NODE-DISPOSITION.md`, `docs/foundation-requests/` FR-ASTRAL-19, `docs/defects.md` GAP-19, `docs/specs/astral-revision-unit-contracts.md`.
 - **Current Astral seam / integration points:** `src/reference/bridge.ts` (`BridgeReferencePort`, `AstralBridgeService`), `src/reference/operator-panes.ts` (`OperatorPaneRegistry`, `OperatorAuthGate`), `src/server/index.ts` operator routes, `src/mcp/server.ts` bridge status.

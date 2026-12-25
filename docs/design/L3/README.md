@@ -11,15 +11,15 @@ FR-ASTRAL-20 remains deferred by accepted ruling. No production code or sibling 
 
 | Component | FR / GAP | Status |
 | --- | --- | --- |
-| [auth-scoped-credentials](auth-scoped-credentials/design.md) | FR-ASTRAL-11 / GAP-11 | CONTRACT PINNED — production implementation pending |
-| [hosted-unit-visibility](hosted-unit-visibility/design.md) | FR-ASTRAL-12 / GAP-12 | CONTRACT PINNED — production implementation pending |
-| [ingestion-route](ingestion-route/design.md) | FR-ASTRAL-13 / GAP-13 | CONTRACT PINNED — production implementation pending |
-| [oauth-oidc-viewer](oauth-oidc-viewer/design.md) | FR-ASTRAL-14 / GAP-14 | CONTRACT PINNED — production implementation pending |
-| [public-host-config](public-host-config/design.md) | FR-ASTRAL-15 / GAP-15 | CONTRACT PINNED — production implementation pending |
-| [hybrid-tls](hybrid-tls/design.md) | FR-ASTRAL-16 / GAP-16 | CONTRACT PINNED — production implementation pending |
-| [content-store-public](content-store-public/design.md) | FR-ASTRAL-17 / GAP-17 | CONTRACT PINNED — production implementation pending |
-| [signed-bundles](signed-bundles/design.md) | FR-ASTRAL-18 / GAP-18 | CONTRACT PINNED — production implementation pending |
-| [bridge-admin-authority](bridge-admin-authority/design.md) | FR-ASTRAL-19 / GAP-19 | CONTRACT PINNED — production implementation pending |
+| [auth-scoped-credentials](auth-scoped-credentials/design.md) | FR-ASTRAL-11 / GAP-11 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
+| [hosted-unit-visibility](hosted-unit-visibility/design.md) | FR-ASTRAL-12 / GAP-12 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
+| [ingestion-route](ingestion-route/design.md) | FR-ASTRAL-13 / GAP-13 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
+| [oauth-oidc-viewer](oauth-oidc-viewer/design.md) | FR-ASTRAL-14 / GAP-14 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
+| [public-host-config](public-host-config/design.md) | FR-ASTRAL-15 / GAP-15 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
+| [hybrid-tls](hybrid-tls/design.md) | FR-ASTRAL-16 / GAP-16 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
+| [content-store-public](content-store-public/design.md) | FR-ASTRAL-17 / GAP-17 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
+| [signed-bundles](signed-bundles/design.md) | FR-ASTRAL-18 / GAP-18 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
+| [bridge-admin-authority](bridge-admin-authority/design.md) | FR-ASTRAL-19 / GAP-19 | ADOPTED (Unit N) — local Node implementation exercised; release pending |
 | [firmament-later-phase](firmament-later-phase/design.md) | FR-ASTRAL-20 / GAP-20 | DEFERRED by accepted ruling (D-AST-07/D-AST-08) — phase-1 seams pinned; later contract open |
 
 ## Battery ID prefixes
@@ -37,5 +37,6 @@ FR-ASTRAL-20 remains deferred by accepted ruling. No production code or sibling 
 
 ## Validation status
 
-- Unit M landed local reference types/constants/helpers aligned to the pinned contracts; baseline is now **773 tests** / typecheck / build green. L3 green adoption implementation still awaits Provident-Node production implementation.
-- Pinned contract status: FR-ASTRAL-11…19 contract-pinned in Provident-Node `00be67b` / production implementation pending; FR-ASTRAL-20 deferred by accepted ruling (D-AST-07/D-AST-08).
+- Unit M landed local reference types/constants/helpers aligned to the pinned contracts.
+- Unit N landed green adoption adapters (`src/adoption/index.ts`) exercising the local Provident-Node project instance (synced/built via `npm run sync:provident-node`) across A11–A19; baseline is now **781 tests** / typecheck / build green. Production npm release remains pending; standalone reference seams remain intact.
+- Status: FR-ASTRAL-11…19 implemented against local Provident-Node instance; FR-ASTRAL-20 deferred by accepted ruling (D-AST-07/D-AST-08).
